@@ -260,7 +260,7 @@ class ScreensaverWindow(Gtk.ApplicationWindow):
         app = self.get_application()
         mode_fps = getattr(self.active_mode, "target_fps", self.config.fps)
         target_fps = min(float(self.config.fps), float(mode_fps))
-        if self.is_ambient:
+        if self.is_ambient and self.mode_name != "visualizer":
             target_fps = min(target_fps, 40.0)
         if app and app.metrics and not app.metrics.ac_online and self.config.battery_reduce_fps:
             target_fps = min(target_fps, float(self.config.battery_fps))
@@ -311,8 +311,9 @@ class ScreensaverWindow(Gtk.ApplicationWindow):
                 self.active_mode.draw_text(
                     cr, banner_text, width * 0.5, 32.0,
                     BaseMode.FONT_MONO, 11.0,
-                    with_alpha(self.theme.accent, banner_alpha * 0.9),
-                    align="center", weight=Pango.Weight.BOLD, glow=True
+                    self.theme.text_accent_color(banner_alpha),
+                    align="center", weight=Pango.Weight.BOLD, max_width=max(240.0, width * 0.90),
+                    glow=True, backdrop=True
                 )
 
         # Diagnostics HUD for --debug
@@ -323,28 +324,10 @@ class ScreensaverWindow(Gtk.ApplicationWindow):
         app = self.get_application()
         m = app.metrics if app else None
 
-        hud_w = 340.0
-        hud_h = 245.0
         hx = 24.0
         hy = 24.0
-
-        # Background card
-        self.active_mode.draw_rounded_rect(cr, hx, hy, hud_w, hud_h, 8.0)
-        cr.set_source_rgba(0.04, 0.06, 0.08, 0.88)
-        cr.fill_preserve()
-        cr.set_source_rgba(*with_alpha(self.theme.primary, 0.6))
-        cr.set_line_width(1.0)
-        cr.stroke()
-
         pad_x = hx + 16.0
-        cur_y = hy + 20.0
         line_h = 19.0
-
-        self.active_mode.draw_text(
-            cr, "OMARCHY SCREENSAVER DEBUG", pad_x, cur_y,
-            BaseMode.FONT_MONO, 11.0, self.theme.accent, align="left", weight=Pango.Weight.BOLD
-        )
-        cur_y += line_h * 1.2
 
         cpu_val = f"{m.cpu_percent:.1f}%" if m else "N/A"
         mem_val = f"{m.mem_used_gib:.1f} / {m.mem_total_gib:.1f} GiB" if m else "N/A"
@@ -362,13 +345,42 @@ class ScreensaverWindow(Gtk.ApplicationWindow):
             ("Power State", f"{power_val}"),
         ]
 
+        title_w, _ = self.active_mode.measure_text(
+            cr, "OMARCHY SCREENSAVER DEBUG", BaseMode.FONT_MONO, 11.0, Pango.Weight.BOLD
+        )
+        key_w = max(
+            self.active_mode.measure_text(cr, f"{k:<12} : ", BaseMode.FONT_MONO, 9.5)[0]
+            for k, _ in debug_lines
+        )
+        raw_val_w = max(
+            self.active_mode.measure_text(cr, v, BaseMode.FONT_MONO, 9.5)[0]
+            for _, v in debug_lines
+        )
+        max_allowed_w = max(320.0, width - hx * 2.0)
+        val_max_w = max(140.0, min(raw_val_w, max_allowed_w - 32.0 - key_w - 8.0))
+        hud_w = min(max_allowed_w, max(340.0, title_w + 32.0, key_w + val_max_w + 40.0))
+        hud_h = 20.0 + line_h * 1.2 + len(debug_lines) * line_h + 12.0
+
+        # Background card
+        self.active_mode.draw_glass_box(cr, hx, hy, hud_w, hud_h, 8.0, alpha=0.88, border_alpha=0.55)
+
+        cur_y = hy + 20.0
+        self.active_mode.draw_text(
+            cr, "OMARCHY SCREENSAVER DEBUG", pad_x, cur_y,
+            BaseMode.FONT_MONO, 11.0, self.theme.text_accent_color(1.0),
+            align="left", weight=Pango.Weight.BOLD, max_width=hud_w - 32.0
+        )
+        cur_y += line_h * 1.2
+
+        val_x = pad_x + key_w + 6.0
         for k, v in debug_lines:
             self.active_mode.draw_text(
                 cr, f"{k:<12} : ", pad_x, cur_y,
-                BaseMode.FONT_MONO, 9.5, with_alpha(self.theme.muted, 0.9), align="left"
+                BaseMode.FONT_MONO, 9.5, self.theme.text_muted_color(0.95), align="left"
             )
             self.active_mode.draw_text(
-                cr, v, pad_x + 95.0, cur_y,
-                BaseMode.FONT_MONO, 9.5, self.theme.bright_foreground, align="left"
+                cr, v, val_x, cur_y,
+                BaseMode.FONT_MONO, 9.5, self.theme.text_primary_color(1.0),
+                align="left", max_width=val_max_w
             )
             cur_y += line_h

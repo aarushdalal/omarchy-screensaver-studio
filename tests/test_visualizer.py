@@ -183,3 +183,36 @@ class VisualizerRegression(unittest.TestCase):
         for m in modes[1:]:
             self.assertAlmostEqual(modes[0].smooth_bands[0], m.smooth_bands[0], places=5)
             self.assertAlmostEqual(modes[0].peak_bands[0], m.peak_bands[0], delta=0.02)
+
+    def test_album_poster_loads_and_renders_cleanly(self):
+        import tempfile, time
+        from pathlib import Path
+        mode = self.mode()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            poster = Path(tmpdir) / 'cover.png'
+            ps = cairo.ImageSurface(cairo.FORMAT_ARGB32, 64, 64)
+            pcr = cairo.Context(ps)
+            pcr.set_source_rgb(0.4, 0.2, 0.7)
+            pcr.paint()
+            ps.write_to_png(str(poster))
+
+            info = MediaInfo(
+                player='Spotify',
+                title='Poster Track',
+                artist='Artist',
+                album='Album',
+                is_playing=True,
+                art_url=poster.as_uri(),
+            )
+            mode.update(0.1, None, info)
+            for _ in range(30):
+                with mode._art_lock:
+                    if mode._art_surface is not None:
+                        break
+                time.sleep(0.01)
+            with mode._art_lock:
+                self.assertIsNotNone(mode._art_surface)
+            surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1280, 720)
+            mode.on_resize(1280, 720)
+            mode.render(cairo.Context(surf), 1280, 720, 1.0)
+            self.assertEqual(surf.status() if hasattr(surf, 'status') else 0, 0)

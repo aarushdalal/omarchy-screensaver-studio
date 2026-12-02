@@ -17,11 +17,11 @@ except ImportError:
 
 
 class WallpaperManager:
-    """Manages wallpaper detection, lock-screen-matched 12px Gaussian blur, and caching."""
+    """Manages wallpaper detection, lock-screen-matched subtle Gaussian blur, and caching."""
 
     CACHE_DIR = os.path.expanduser("~/.cache/omarchy-screensaver")
     LOCKSCREEN_BLUR_PATH = os.path.expanduser("~/.cache/omarchy/lockscreen/background-blur.png")
-    DEFAULT_BLUR_RADIUS = 12
+    DEFAULT_BLUR_RADIUS = 3.0
 
     def __init__(self):
         self._cairo_cache = {}  # (w, h, mtime): cairo.ImageSurface
@@ -64,17 +64,15 @@ class WallpaperManager:
         except OSError:
             return None
 
-        # 1. Check if the lock screen blurred wallpaper is already available and fresh
+        # 1. If the resolved wallpaper itself is already the fallback lockscreen blur, reuse/resize it.
         lock_blur = self.LOCKSCREEN_BLUR_PATH
-        if os.path.isfile(lock_blur):
+        if wp_path == lock_blur and os.path.isfile(lock_blur):
             try:
                 lock_mtime = os.path.getmtime(lock_blur)
-                # If wp_path is the lockscreen blur itself or lockscreen blur is newer than/equal to wallpaper source
-                if (wp_path == lock_blur or lock_mtime >= mtime) and os.path.getsize(lock_blur) > 1000:
+                if os.path.getsize(lock_blur) > 1000:
                     with Image.open(lock_blur) as lim:
                         if lim.size == (width, height):
                             return lock_blur
-                        # If dimensions differ, resize the pre-blurred lockscreen image with BILINEAR
                         cache_path = self.get_cache_path(lock_blur, width, height, lock_mtime)
                         if os.path.exists(cache_path) and os.path.getsize(cache_path) > 1000:
                             if os.path.getmtime(cache_path) >= lock_mtime:
@@ -87,8 +85,8 @@ class WallpaperManager:
             except Exception:
                 pass
 
-        # 2. Otherwise generate using the exact lock screen method:
-        # Fast half-res draft -> fit to half-res -> GaussianBlur(12) -> resize to (width, height) with BILINEAR
+        # 2. Generate directly from the unblurred wallpaper at LockView.qml scale (<= 1280px wide)
+        # with subtle GaussianBlur(DEFAULT_BLUR_RADIUS) to match LockView.qml's MultiEffect(blurMax=12).
         cache_path = self.get_cache_path(wp_path, width, height, mtime)
         if os.path.exists(cache_path):
             try:
@@ -98,16 +96,16 @@ class WallpaperManager:
                 pass
 
         try:
-            half_w = max(1, width // 2)
-            half_h = max(1, height // 2)
+            render_w = max(1, min(1280, width))
+            render_h = max(1, round(height * (render_w / width)))
             with Image.open(wp_path) as raw:
                 try:
-                    raw.draft('RGB', (half_w, half_h))
+                    raw.draft('RGB', (render_w, render_h))
                 except Exception:
                     pass
-                fitted = ImageOps.fit(raw.convert("RGB"), (half_w, half_h))
+                fitted = ImageOps.fit(raw.convert("RGB"), (render_w, render_h))
             blurred = fitted.filter(ImageFilter.GaussianBlur(radius=self.DEFAULT_BLUR_RADIUS))
-            resized = blurred.resize((width, height), Image.Resampling.BILINEAR)
+            resized = blurred if (render_w, render_h) == (width, height) else blurred.resize((width, height), Image.Resampling.BILINEAR)
 
             temp_path = cache_path + f".tmp.{os.getpid()}"
             resized.save(temp_path, format="PNG", optimize=False)

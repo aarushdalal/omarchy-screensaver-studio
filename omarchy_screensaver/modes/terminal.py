@@ -74,22 +74,52 @@ class TerminalMode(BaseMode):
 
         # Wandering holographic stream anchor (zero static pixel footprint)
         stream_w = min(1100.0, width * 0.88)
-        start_x = (width - stream_w) * 0.5 + self.burn_x + self.jitter_x
-        start_y = height * 0.12 + self.burn_y + self.jitter_y
-
+        visible_logs = self.log_entries[-6:]
+        total_lines = (
+            1.4  # header
+            + 5.0  # checks
+            + (0.5 + 7.0 if self.metrics else 0.0)  # stats
+            + 0.5 + 1.1 + len(visible_logs)  # event stream
+            + 1.0  # cursor
+        )
         font_size = max(11.0, min(14.0, width * 0.009))
-        line_spacing = font_size * 1.85
+        panel_pad_x = max(18.0, min(28.0, stream_w * 0.03))
+        panel_pad_y = max(14.0, min(24.0, height * 0.03))
+        max_panel_h = max(180.0, height * 0.86)
+        # Shrink font_size smoothly so the entire panel fits vertically on smaller viewports
+        while font_size > 8.0 and (total_lines * (font_size * 1.85) + panel_pad_y * 2.0) > max_panel_h:
+            font_size = max(8.0, font_size - 0.5)
+        line_spacing = min(font_size * 1.85, (max_panel_h - panel_pad_y * 2.0) / max(1.0, total_lines))
+        panel_h = total_lines * line_spacing + panel_pad_y * 2.0
+
+        margin_x = panel_pad_x + 12.0
+        margin_y = panel_pad_y + 12.0
+        base_x = (width - stream_w) * 0.5 + self.burn_x + self.jitter_x
+        base_y = max(margin_y, (height - panel_h) * 0.45) + self.burn_y + self.jitter_y
+        start_x = max(margin_x, min(width - stream_w - margin_x, base_x))
+        start_y = max(margin_y, min(height - panel_h - margin_y, base_y))
         cur_y = start_y
 
         user = self.metrics.user if self.metrics else "daemon0"
         host = self.metrics.hostname if self.metrics else "Daemon0"
 
-        # 1. Holographic Header (Clean floating title, zero bounding boxes)
+        self.draw_glass_box(
+            cr,
+            start_x - panel_pad_x,
+            start_y - panel_pad_y,
+            stream_w + panel_pad_x * 2.0,
+            panel_h,
+            16.0,
+            alpha=0.78 * self.fade_in,
+            border_alpha=0.24,
+        )
+
+        # 1. Holographic Header (Clean floating title inside frosted panel)
         header_text = f"// OMARCHY_TELEMETRY_STREAM :: {user}@{host} [PID {self.monitor_index}]"
         self.draw_text(
             cr, header_text, start_x, cur_y, self.FONT_MONO, font_size * 0.95,
-            self.oled_color(with_alpha(self.theme.accent, fade * 0.90)),
-            align="left", weight=Pango.Weight.BOLD
+            self.oled_color(self.theme.text_accent_color(fade * 0.95)),
+            align="left", weight=Pango.Weight.BOLD, max_width=stream_w
         )
         cur_y += line_spacing * 1.4
 
@@ -103,24 +133,14 @@ class TerminalMode(BaseMode):
             ("POWER", f"AC Online: {self.metrics.ac_online if self.metrics else True}"),
         ]
 
-        for label, desc in checks:
-            self.draw_text(
-                cr, "✓", start_x, cur_y, self.FONT_MONO, font_size,
-                self.oled_color(with_alpha(self.theme.accent, fade * 0.95)), align="left", weight=Pango.Weight.BOLD
-            )
-            self.draw_text(
-                cr, f"[{label:<8}]", start_x + 22.0, cur_y, self.FONT_MONO, font_size,
-                self.oled_color(with_alpha(self.theme.primary, fade * 0.85)), align="left", weight=Pango.Weight.MEDIUM
-            )
-            self.draw_text(
-                cr, f":: {desc}", start_x + 130.0, cur_y, self.FONT_MONO, font_size,
-                self.oled_color(with_alpha(self.theme.foreground, fade * 0.75)), align="left"
-            )
-            cur_y += line_spacing
-
-        cur_y += line_spacing * 0.5
-
-        # 3. Live Kernel Telemetry Readings
+        # Measure prefix columns dynamically so col2 adapts to font_size and label text
+        check_prefix_w = max(
+            self.measure_text(cr, f"[{label:<8}]", self.FONT_MONO, font_size, Pango.Weight.MEDIUM)[0]
+            for label, _ in checks
+        )
+        col1_x = start_x + max(18.0, font_size * 1.55)
+        col2_offset = (col1_x - start_x) + check_prefix_w + font_size * 1.1
+        stats = []
         if self.metrics:
             m = self.metrics
             bar_len = 18
@@ -142,15 +162,44 @@ class TerminalMode(BaseMode):
                 ("NETWORK", f"RX {rx_str}   │   TX {tx_str}   ({m.primary_net_iface})"),
                 ("UPTIME", f"{m.uptime_str}"),
             ]
+            stat_prefix_w = max(
+                self.measure_text(cr, f"{k:<10} →", self.FONT_MONO, font_size)[0]
+                for k, _ in stats
+            )
+            col2_offset = max(col2_offset, (col1_x - start_x) + stat_prefix_w + font_size * 1.1)
 
+        col2_x = start_x + col2_offset
+        col2_max_w = max(120.0, stream_w - col2_offset - 4.0)
+
+        for label, desc in checks:
+            self.draw_text(
+                cr, "✓", start_x, cur_y, self.FONT_MONO, font_size,
+                self.oled_color(self.theme.text_accent_color(fade * 0.95)), align="left", weight=Pango.Weight.BOLD
+            )
+            self.draw_text(
+                cr, f"[{label:<8}]", col1_x, cur_y, self.FONT_MONO, font_size,
+                self.oled_color(self.theme.text_accent_color(fade * 0.90)), align="left", weight=Pango.Weight.MEDIUM
+            )
+            self.draw_text(
+                cr, f":: {desc}", col2_x, cur_y, self.FONT_MONO, font_size,
+                self.oled_color(self.theme.text_secondary_color(fade * 0.92)), align="left",
+                max_width=col2_max_w,
+            )
+            cur_y += line_spacing
+
+        cur_y += line_spacing * 0.5
+
+        # 3. Live Kernel Telemetry Readings
+        if stats:
             for k, v in stats:
                 self.draw_text(
-                    cr, f"{k:<10} →", start_x + 22.0, cur_y, self.FONT_MONO, font_size,
-                    self.oled_color(with_alpha(self.theme.muted, fade * 0.8)), align="left"
+                    cr, f"{k:<10} →", col1_x, cur_y, self.FONT_MONO, font_size,
+                    self.oled_color(self.theme.text_muted_color(fade * 0.95)), align="left"
                 )
                 self.draw_text(
-                    cr, v, start_x + 130.0, cur_y, self.FONT_MONO, font_size,
-                    self.oled_color(with_alpha(self.theme.bright_foreground, fade * 0.9)), align="left"
+                    cr, v, col2_x, cur_y, self.FONT_MONO, font_size,
+                    self.oled_color(self.theme.text_primary_color(fade * 0.95)), align="left",
+                    max_width=col2_max_w,
                 )
                 cur_y += line_spacing
 
@@ -159,16 +208,17 @@ class TerminalMode(BaseMode):
         # 4. Floating Event Buffer Waterfall
         self.draw_text(
             cr, "// EVENT_LOG_STREAM", start_x, cur_y, self.FONT_MONO, font_size * 0.90,
-            self.oled_color(with_alpha(self.theme.secondary, fade * 0.75)), align="left", weight=Pango.Weight.BOLD
+            self.oled_color(self.theme.text_secondary_accent_color(fade * 0.90)), align="left", weight=Pango.Weight.BOLD
         )
         cur_y += line_spacing * 1.1
 
-        for i, log in enumerate(self.log_entries[-6:]):
-            # Older logs have softer opacity for depth
-            depth_alpha = (0.5 + 0.5 * ((i + 1) / 6.0)) * fade
+        for i, log in enumerate(visible_logs):
+            # Older logs have softer opacity for depth while remaining crisp
+            depth_alpha = (0.70 + 0.30 * ((i + 1) / max(1, len(visible_logs)))) * fade
             self.draw_text(
                 cr, log, start_x + 22.0, cur_y, self.FONT_MONO, font_size * 0.92,
-                self.oled_color(with_alpha(self.theme.foreground, depth_alpha)), align="left"
+                self.oled_color(self.theme.text_secondary_color(depth_alpha)), align="left",
+                max_width=stream_w - 26.0,
             )
             cur_y += line_spacing
 
@@ -177,6 +227,6 @@ class TerminalMode(BaseMode):
         if cursor_visible:
             self.draw_text(
                 cr, "❯ █", start_x, cur_y + 4.0, self.FONT_MONO, font_size,
-                self.oled_color(with_alpha(self.theme.accent, fade * 0.95)), align="left"
+                self.oled_color(self.theme.text_accent_color(fade * 0.95)), align="left"
             )
 

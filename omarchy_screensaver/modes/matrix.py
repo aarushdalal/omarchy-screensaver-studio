@@ -111,9 +111,13 @@ class MatrixMode(BaseMode):
         self.clear_background(cr, width, height)
 
         fade = self.fade_in * self.luminance_factor
-        head_color = self.oled_color(self.theme.foreground, fade)
-        accent_color = self.theme.accent
-        primary_color = self.theme.primary
+        head_color = self.oled_color(self.theme.text_primary_color(fade))
+        accent_color = self.theme.text_accent_color(1.0)
+        primary_color = self.theme.text_secondary_accent_color(1.0)
+        bg_c = self.theme.background
+        scrim_rgb = (min(bg_c[0], 0.05), min(bg_c[1], 0.06), min(bg_c[2], 0.08)) if self.theme.is_dark else (max(bg_c[0], 0.92), max(bg_c[1], 0.92), max(bg_c[2], 0.95))
+        scrim_head_a = 0.72 if self.theme.is_dark else 0.30
+        scrim_tail_a = 0.45 if self.theme.is_dark else 0.18
 
         # Render glyphs column by column
         layout = self.create_pango_layout(
@@ -128,11 +132,16 @@ class MatrixMode(BaseMode):
             if 0 <= head_row * self.row_height <= height + 20:
                 y = head_row * self.row_height
                 layout.set_text(d.head_char, -1)
-                
-                # Subtle glow
-                if d.depth > 0.6:
-                    cr.set_source_rgba(*self.oled_color(with_alpha(accent_color, 0.45 * fade * d.depth)))
-                    cr.move_to(x, y)
+
+                # Contrast shadow over bright wallpaper spots
+                cr.set_source_rgba(scrim_rgb[0], scrim_rgb[1], scrim_rgb[2], scrim_head_a * fade * d.depth)
+                cr.move_to(x + 1.0, y + 1.0)
+                PangoCairo.show_layout(cr, layout)
+
+                # Soft phosphor halo
+                if d.depth > 0.5:
+                    cr.set_source_rgba(*self.oled_color(with_alpha(accent_color, 0.65 * fade * d.depth)))
+                    cr.move_to(x - 0.8, y - 0.8)
                     PangoCairo.show_layout(cr, layout)
 
                 cr.set_source_rgba(*head_color)
@@ -151,13 +160,15 @@ class MatrixMode(BaseMode):
                 char = d.chars[i % len(d.chars)]
                 layout.set_text(char, -1)
 
-                if i <= 2:
-                    # Bright phosphor transition
-                    glyph_c = self.oled_color(with_alpha(accent_color, decay_ratio * fade * d.depth))
+                if i <= 3:
+                    glyph_c = self.oled_color(with_alpha(accent_color, min(1.0, decay_ratio * 1.1) * fade * d.depth))
                 else:
-                    # Deep green/primary phosphor fading into void
-                    alpha = (decay_ratio ** 1.8) * 0.85 * fade * d.depth
+                    alpha = (decay_ratio ** 1.45) * 0.92 * fade * d.depth
                     glyph_c = self.oled_color(with_alpha(primary_color, alpha))
+
+                cr.set_source_rgba(scrim_rgb[0], scrim_rgb[1], scrim_rgb[2], scrim_tail_a * glyph_c[3])
+                cr.move_to(x + 0.8, y + 0.8)
+                PangoCairo.show_layout(cr, layout)
 
                 cr.set_source_rgba(*glyph_c)
                 cr.move_to(x, y)

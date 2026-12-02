@@ -84,10 +84,10 @@ class AuroraMode(BaseMode):
 
         # 1. Render Undulating Aurora Ribbons with Chromatic Dispersion
         wave_configs = [
-            (self.theme.accent, 0.24, 0.7, 0.0, 0.38),
-            (self.theme.secondary, 0.18, 0.9, 1.4, 0.48),
-            (self.theme.dark_accent, 0.16, 0.6, 2.8, 0.32),
-            (self.theme.muted, 0.14, 0.8, 4.2, 0.58),
+            (self.theme.accent, 0.42, 0.7, 0.0, 0.36),
+            (self.theme.secondary, 0.34, 0.9, 1.4, 0.46),
+            (self.theme.primary, 0.28, 0.6, 2.8, 0.30),
+            (self.theme.bright_foreground, 0.20, 0.8, 4.2, 0.56),
         ][: self.config.aurora_wave_count]
 
         for color, alpha, freq, phase, y_ratio in wave_configs:
@@ -123,13 +123,24 @@ class AuroraMode(BaseMode):
             cr.close_path()
 
             # Vertical soft glowing gradient
-            grad = cairo.LinearGradient(0, base_y - h * 0.22, 0, base_y + h * 0.28)
+            grad = cairo.LinearGradient(0, base_y - h * 0.24, 0, base_y + h * 0.32)
             grad.add_color_stop_rgba(0.0, *with_alpha(color, 0.0))
             grad.add_color_stop_rgba(0.35, *self.oled_color(with_alpha(color, alpha * fade)))
-            grad.add_color_stop_rgba(0.70, *self.oled_color(with_alpha(self.theme.dark_accent, alpha * 0.55 * fade)))
+            grad.add_color_stop_rgba(0.75, *self.oled_color(with_alpha(self.theme.accent, alpha * 0.50 * fade)))
             grad.add_color_stop_rgba(1.0, 0.0, 0.0, 0.0, 0.0)
             cr.set_source(grad)
             cr.fill()
+
+            # Luminous crest highlight along the aurora curtain edge
+            cr.new_path()
+            cr.move_to(pts[0][0], pts[0][1])
+            for i in range(len(pts) - 1):
+                p0 = pts[i]
+                p1 = pts[i + 1]
+                cr.curve_to(p0[0], p0[1], (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5, p1[0], p1[1])
+            cr.set_source_rgba(*self.oled_color(with_alpha(color, min(0.75, alpha * 1.45) * fade)))
+            cr.set_line_width(1.6)
+            cr.stroke()
 
         # 2. Render Ambient Dust Particles with Luminous Halo
         for d in self.dust:
@@ -143,10 +154,10 @@ class AuroraMode(BaseMode):
         import time as pytime
         now = pytime.localtime()
         time_str = pytime.strftime("%H:%M", now)
-        watermark_x = width - 56.0 + self.burn_x + self.jitter_x
-        watermark_y = height - 42.0 + self.burn_y + self.jitter_y
+        watermark_x = min(width - 42.0, max(120.0, width - 96.0 + self.burn_x + self.jitter_x))
+        watermark_y = min(height - 34.0, max(48.0, height - 74.0 + self.burn_y + self.jitter_y))
         self.draw_text(
             cr, time_str, watermark_x, watermark_y,
-            self.FONT_MONO, 14.0, self.oled_color(with_alpha(self.theme.muted, 0.45 * fade)),
-            align="right"
+            self.FONT_MONO, 14.0, self.oled_color(self.theme.text_muted_color(0.85 * fade)),
+            align="right", backdrop=True, backdrop_alpha=0.68
         )

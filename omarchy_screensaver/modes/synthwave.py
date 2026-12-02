@@ -124,8 +124,9 @@ class SynthwaveMode(BaseMode):
         cr.set_source(grad)
         cr.paint()
 
-        # Horizontal blinds blinds cutouts (widening towards horizon)
-        cr.set_source_rgba(0.0, 0.0, 0.0, 1.0)
+        # Horizontal blinds cutouts (widening towards horizon, matching theme sky/background)
+        sky_cut = (0.0, 0.0, 0.0) if (self.config.oled_mode and self.theme.is_dark) else self.theme.background[:3]
+        cr.set_source_rgba(*sky_cut, 1.0)
         blind_count = 9
         for b in range(blind_count):
             rel_y = b / float(blind_count)

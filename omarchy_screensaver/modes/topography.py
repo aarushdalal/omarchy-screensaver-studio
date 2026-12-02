@@ -24,7 +24,9 @@ class TopographyMode(AmbientMode):
                                    center_y + math.sin(a) * rx * 0.81))
                 smooth_path(cr, points, closed=True)
                 color = self.theme.secondary_rgb if contour % 5 == 0 else self.theme.accent_rgb
-                edge_fade = math.sin(math.pi * level) ** 0.6
-                cr.set_source_rgba(*color, (0.65 if contour % 5 == 0 else 0.32) * edge_fade * self.fade)
-                cr.set_line_width((1.4 if contour % 5 == 0 else 0.75) * scale)
+                edge_fade = math.sin(math.pi * level) ** 0.5
+                cr.set_source_rgba(*color, (0.04 if contour % 5 == 0 else 0.015) * edge_fade * self.fade)
+                cr.fill_preserve()
+                cr.set_source_rgba(*color, (0.88 if contour % 5 == 0 else 0.52) * edge_fade * self.fade)
+                cr.set_line_width((2.0 if contour % 5 == 0 else 1.15) * scale)
                 cr.stroke()

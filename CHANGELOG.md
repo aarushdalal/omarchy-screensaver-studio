@@ -1,3 +1,12 @@
+## 2.0.0-beta.8 (Preview / Beta) — 2026-12-02
+
+- Full-width bottom-anchored Audio Visualizer (`Aurora Flow`):
+  - Expanded the live wave and spectrum stage across 100% of the monitor width anchored at the bottom edge (`y = height`) for an unobstructed, immersive layout.
+  - Added asynchronous `mpris:artUrl` album poster loading and rendering inside a rounded frosted hero track card (with a minimal vinyl disc fallback when no cover art is active).
+  - Placed a dedicated `LOW / MID / HIGH` band activity dock directly beneath the song poster card.
+  - Added 1:1 cached offscreen background scrim, bass bloom, and layout surfaces for smooth 60 FPS rendering (<10 ms/frame at 1080p) and removed the 40 FPS ambient cap for the visualizer.
+- Upgraded WCAG contrast-aware palette helpers and frosted glass backdrop styling across classic screensaver modes (`theme.py`, `modes/base.py`, `window.py`, `wallpaper.py`).
+
 ## 2.0.0-beta.7 (Preview / Beta) — 2026-11-20
 
 - Align screensaver wallpaper backdrop with lock screen method:

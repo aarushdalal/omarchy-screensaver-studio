@@ -54,6 +54,41 @@ def color_luminance(hex_str: str) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+def _srgb_channel_to_linear(c: float) -> float:
+    return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def relative_luminance(rgba: Tuple[float, float, float, float]) -> float:
+    """Calculate WCAG 2.x relative luminance from an RGBA tuple."""
+    r = _srgb_channel_to_linear(max(0.0, min(1.0, rgba[0])))
+    g = _srgb_channel_to_linear(max(0.0, min(1.0, rgba[1])))
+    b = _srgb_channel_to_linear(max(0.0, min(1.0, rgba[2])))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(c1: Tuple[float, float, float, float], c2: Tuple[float, float, float, float]) -> float:
+    """Calculate WCAG contrast ratio (1.0 to 21.0) between two RGBA colors."""
+    l1 = relative_luminance(c1)
+    l2 = relative_luminance(c2)
+    hi, lo = (l1, l2) if l1 >= l2 else (l2, l1)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def mix_rgba(
+    a: Tuple[float, float, float, float],
+    b: Tuple[float, float, float, float],
+    t: float,
+) -> Tuple[float, float, float, float]:
+    """Linearly interpolate between two RGBA tuples."""
+    t = max(0.0, min(1.0, t))
+    return (
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+        a[3] + (b[3] - a[3]) * t,
+    )
+
+
 class ThemePalette:
     """Holds parsed color strings and RGBA floats for Cairo/GTK rendering."""
 
@@ -71,27 +106,92 @@ class ThemePalette:
             self.is_dark = True
         else:
             # Fallback to background luminance
-            bg_cand = data.get("background") or data.get("dark_background") or "#0a080c"
+            bg_cand = (
+                data.get("background")
+                or data.get("bg")
+                or data.get("dark_background")
+                or data.get("dark_bg")
+                or "#0a080c"
+            )
             self.is_dark = color_luminance(bg_cand) < 0.5
             self.mode = "dark" if self.is_dark else "light"
 
-        # Base background colors
+        # Base background and foreground colors (supporting both long and Aether short keys)
         if self.is_dark:
-            self.hex_background = data.get("darker_background") or data.get("dark_background") or data.get("background", "#0a080c")
-            self.hex_surface = data.get("dark_background") or data.get("lighter_background") or data.get("surface", "#110e14")
-            self.hex_foreground = data.get("foreground", "#e7e1e4")
-            self.hex_bright_foreground = data.get("bright_foreground", "#ffffff")
-            self.hex_light_foreground = data.get("light_foreground", "#d6d5bc")
-            self.hex_dark_foreground = data.get("dark_foreground") or data.get("muted", "#81b8a8")
-            self.hex_muted = data.get("muted", "#534856")
+            self.hex_background = (
+                data.get("darker_background")
+                or data.get("darker_bg")
+                or data.get("dark_background")
+                or data.get("dark_bg")
+                or data.get("background")
+                or data.get("bg")
+                or "#0a080c"
+            )
+            self.hex_surface = (
+                data.get("dark_background")
+                or data.get("dark_bg")
+                or data.get("lighter_background")
+                or data.get("lighter_bg")
+                or data.get("surface")
+                or data.get("background")
+                or data.get("bg")
+                or "#110e14"
+            )
+            self.hex_foreground = data.get("foreground") or data.get("fg") or "#e7e1e4"
+            self.hex_bright_foreground = (
+                data.get("bright_foreground")
+                or data.get("bright_fg")
+                or self.hex_foreground
+                or "#ffffff"
+            )
+            self.hex_light_foreground = (
+                data.get("light_foreground")
+                or data.get("light_fg")
+                or self.hex_foreground
+                or "#d6d5bc"
+            )
+            self.hex_dark_foreground = (
+                data.get("dark_foreground")
+                or data.get("dark_fg")
+                or data.get("muted")
+                or "#81b8a8"
+            )
+            self.hex_muted = data.get("muted") or self.hex_dark_foreground or "#534856"
         else:
-            self.hex_background = data.get("background") or data.get("lighter_background") or "#eff1f5"
-            self.hex_surface = data.get("lighter_background") or data.get("dark_background") or data.get("surface", "#e3e4e8")
-            self.hex_foreground = data.get("foreground", "#4c4f69")
-            self.hex_bright_foreground = data.get("bright_foreground") or data.get("foreground", "#100f0f")
-            self.hex_light_foreground = data.get("light_foreground", "#5c5f77")
-            self.hex_dark_foreground = data.get("dark_foreground", "#878580")
-            self.hex_muted = data.get("muted", "#acb0be")
+            self.hex_background = (
+                data.get("background")
+                or data.get("bg")
+                or data.get("lighter_background")
+                or data.get("lighter_bg")
+                or "#eff1f5"
+            )
+            self.hex_surface = (
+                data.get("lighter_background")
+                or data.get("lighter_bg")
+                or data.get("dark_background")
+                or data.get("dark_bg")
+                or data.get("surface")
+                or "#e3e4e8"
+            )
+            self.hex_foreground = data.get("foreground") or data.get("fg") or "#4c4f69"
+            self.hex_bright_foreground = (
+                data.get("bright_foreground")
+                or data.get("bright_fg")
+                or self.hex_foreground
+                or "#100f0f"
+            )
+            self.hex_light_foreground = (
+                data.get("light_foreground")
+                or data.get("light_fg")
+                or self.hex_foreground
+                or "#5c5f77"
+            )
+            self.hex_dark_foreground = (
+                data.get("dark_foreground")
+                or data.get("dark_fg")
+                or "#878580"
+            )
+            self.hex_muted = data.get("muted") or "#acb0be"
 
         # Selection
         self.hex_selection = data.get("selection") or self.hex_surface
@@ -167,27 +267,91 @@ class ThemePalette:
 
         # Derived transparent variants for glowing and overlays
         self.bg_glow = with_alpha(self.accent, 0.08)
-        self.card_bg = with_alpha(self.surface, 0.70)
-        self.card_border = with_alpha(self.accent, 0.25)
+        self.card_bg = with_alpha(self.surface, 0.76)
+        self.card_border = with_alpha(self.accent, 0.28)
         self.accent_glow = with_alpha(self.accent, 0.35)
         self.particle_color = with_alpha(self.accent, 0.85)
 
+    def ensure_contrast(
+        self,
+        color: Tuple[float, float, float, float],
+        against: Optional[Tuple[float, float, float, float]] = None,
+        min_ratio: float = 4.5,
+        target: Optional[Tuple[float, float, float, float]] = None,
+    ) -> Tuple[float, float, float, float]:
+        """Lift or darken color toward target until WCAG contrast ratio meets min_ratio."""
+        bg = against if against is not None else self.surface
+        if contrast_ratio(color, bg) >= min_ratio:
+            return color
+        fallback = target if target is not None else (self.bright_foreground if self.is_dark else self.foreground)
+        if contrast_ratio(fallback, bg) < min_ratio:
+            fallback = (1.0, 1.0, 1.0, 1.0) if self.is_dark else (0.05, 0.05, 0.07, 1.0)
+        lo, hi = 0.0, 1.0
+        best = fallback
+        for _ in range(10):
+            mid = (lo + hi) * 0.5
+            cand = mix_rgba(color, fallback, mid)
+            if contrast_ratio(cand, bg) >= min_ratio:
+                best = cand
+                hi = mid
+            else:
+                lo = mid
+        return (best[0], best[1], best[2], color[3])
+
+    def backdrop_color(self, alpha: float = 0.76) -> Tuple[float, float, float, float]:
+        """Frosted glass card/pill background derived from the active theme."""
+        return with_alpha(self.surface, alpha)
+
     def text_primary_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
         """High-contrast dominant text (clock digits, primary gauge readouts)."""
-        color = self.bright_foreground
+        color = self.ensure_contrast(self.bright_foreground, self.surface, 7.0)
         return with_alpha(color, fade)
 
     def text_secondary_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
         """Readable secondary text (power HUD, gauge sub-readings)."""
-        color = self.foreground if self.is_dark else self.light_foreground
-        return with_alpha(color, fade * 0.95)
+        base = self.foreground if self.is_dark else self.light_foreground
+        color = self.ensure_contrast(base, self.surface, 5.2)
+        return with_alpha(color, fade * 0.96)
 
     def text_muted_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
         """Comfortable muted text with guaranteed legible contrast in both dark and light modes."""
-        if self.is_dark:
-            return with_alpha(self.foreground, fade * 0.70)
-        else:
-            return with_alpha(self.foreground, fade * 0.82)
+        base = self.dark_foreground
+        color = self.ensure_contrast(base, self.surface, 4.6, target=self.foreground)
+        alpha_mult = 0.88 if self.is_dark else 0.90
+        return with_alpha(color, fade * alpha_mult)
+
+    def text_accent_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
+        """Theme accent text guaranteed legible on cards and frosted backdrops."""
+        color = self.ensure_contrast(self.accent, self.surface, 4.5, target=self.bright_foreground)
+        return with_alpha(color, fade)
+
+    def text_secondary_accent_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
+        """Secondary theme accent text guaranteed legible on cards and frosted backdrops."""
+        color = self.ensure_contrast(self.secondary, self.surface, 4.5, target=self.foreground)
+        return with_alpha(color, fade)
+
+    def graphic_color(
+        self,
+        color: Tuple[float, float, float, float],
+        fade: float = 1.0,
+        min_ratio: float = 3.0,
+    ) -> Tuple[float, float, float, float]:
+        """Ensure graphical strokes/bars/arcs meet contrast against card surface."""
+        adapted = self.ensure_contrast(color, self.surface, min_ratio, target=self.foreground)
+        return with_alpha(adapted, fade * color[3])
+
+    def graphic_accent_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
+        """Theme accent adapted for gauges, bars, and plot lines."""
+        return self.graphic_color(self.accent, fade, min_ratio=3.0)
+
+    def graphic_secondary_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
+        """Secondary theme accent adapted for gauges, bars, and plot lines."""
+        return self.graphic_color(self.secondary, fade, min_ratio=3.0)
+
+    def card_border_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
+        """Theme-adapted border color visible on both dark and light glass surfaces."""
+        adapted = self.ensure_contrast(self.accent, self.surface, 2.2, target=self.foreground)
+        return with_alpha(adapted, fade)
 
     def track_arc_color(self, fade: float = 1.0) -> Tuple[float, float, float, float]:
         """Subtle background gauge track arc."""
@@ -297,6 +461,8 @@ class ThemeManager:
                             or colours.get("tertiary")
                             or "6430ba"
                         )
+                        if secondary_dark.lower() == accent_dark.lower() and colours.get("tertiary"):
+                            secondary_dark = colours["tertiary"]
                         dark_accent = (
                             colours.get("dark_accent")
                             or colours.get("primaryContainer")

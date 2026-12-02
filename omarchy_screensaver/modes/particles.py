@@ -26,8 +26,8 @@ class Particle:
         self.vx = vx
         self.vy = vy
         self.depth = depth  # 0.2 (deep distant) to 1.0 (foreground)
-        self.base_radius = (0.8 + 1.6 * depth)
-        self.base_alpha = (0.25 + 0.65 * depth)
+        self.base_radius = (1.5 + 2.4 * depth)
+        self.base_alpha = (0.45 + 0.52 * depth)
         self.phase = random.uniform(0.0, math.pi * 2)
         self.color_idx = color_idx  # 0: primary, 1: accent, 2: secondary
 
@@ -137,7 +137,7 @@ class ParticlesMode(BaseMode):
 
         self.clear_background(cr, width, height)
 
-        conn_dist = min(95.0, float(self.config.particles_connection_distance))
+        conn_dist = min(130.0, float(self.config.particles_connection_distance))
         conn_dist_sq = conn_dist * conn_dist
         fade = self.fade_in * self.luminance_factor
 
@@ -145,7 +145,7 @@ class ParticlesMode(BaseMode):
         cell_size = conn_dist
         grid: Dict[Tuple[int, int], List[Particle]] = {}
         for p in self.particles:
-            if p.depth < 0.4:
+            if p.depth < 0.35:
                 continue
             cx = int(p.x // cell_size)
             cy = int(p.y // cell_size)
@@ -154,72 +154,71 @@ class ParticlesMode(BaseMode):
                 grid[key] = []
             grid[key].append(p)
 
-        cr.set_line_width(0.7)
-        line_base = self.theme.dark_accent
+        cr.set_line_width(1.1)
+        line_base = self.theme.accent
         conns = {id(p): 0 for p in self.particles}
 
         for (cx, cy), cell_particles in grid.items():
             for i, p1 in enumerate(cell_particles):
-                if conns[id(p1)] >= 2:
+                if conns[id(p1)] >= 3:
                     continue
                 # Intra-cell
                 for j in range(i + 1, len(cell_particles)):
                     p2 = cell_particles[j]
-                    if conns[id(p2)] >= 2:
+                    if conns[id(p2)] >= 3:
                         continue
                     dx, dy = p2.x - p1.x, p2.y - p1.y
                     d_sq = dx * dx + dy * dy
                     if d_sq < conn_dist_sq:
                         d = math.sqrt(d_sq)
-                        alpha = (1.0 - d / conn_dist) ** 1.8 * 0.35 * min(p1.depth, p2.depth) * fade
+                        alpha = (1.0 - d / conn_dist) ** 1.5 * 0.55 * min(p1.depth, p2.depth) * fade
                         cr.set_source_rgba(*self.oled_color(with_alpha(line_base, alpha)))
                         cr.move_to(p1.x, p1.y)
                         cr.line_to(p2.x, p2.y)
                         cr.stroke()
                         conns[id(p1)] += 1
                         conns[id(p2)] += 1
-                        if conns[id(p1)] >= 2:
+                        if conns[id(p1)] >= 3:
                             break
 
                 # Neighboring cells
-                if conns[id(p1)] >= 2:
+                if conns[id(p1)] >= 3:
                     continue
                 for ox, oy in [(1, 0), (-1, 1), (0, 1), (1, 1)]:
                     neighbor = (cx + ox, cy + oy)
                     if neighbor in grid:
                         for p2 in grid[neighbor]:
-                            if conns[id(p2)] >= 2:
+                            if conns[id(p2)] >= 3:
                                 continue
                             dx, dy = p2.x - p1.x, p2.y - p1.y
                             d_sq = dx * dx + dy * dy
                             if d_sq < conn_dist_sq:
                                 d = math.sqrt(d_sq)
-                                alpha = (1.0 - d / conn_dist) ** 1.8 * 0.35 * min(p1.depth, p2.depth) * fade
+                                alpha = (1.0 - d / conn_dist) ** 1.5 * 0.55 * min(p1.depth, p2.depth) * fade
                                 cr.set_source_rgba(*self.oled_color(with_alpha(line_base, alpha)))
                                 cr.move_to(p1.x, p1.y)
                                 cr.line_to(p2.x, p2.y)
                                 cr.stroke()
                                 conns[id(p1)] += 1
                                 conns[id(p2)] += 1
-                                if conns[id(p1)] >= 2:
+                                if conns[id(p1)] >= 3:
                                     break
-                    if conns[id(p1)] >= 2:
+                    if conns[id(p1)] >= 3:
                         break
 
         # 2. Render Particles by Depth Layers (Distant -> Midground -> Foreground)
-        color_palettes = [self.theme.accent, self.theme.secondary, self.theme.dark_accent]
+        color_palettes = [self.theme.accent, self.theme.secondary, self.theme.bright_foreground]
 
-        # Sort slightly or bucket by depth for proper volumetric rendering
         for p in self.particles:
             pulse = 0.85 + 0.15 * math.sin(self.time * 2.0 + p.phase)
             r = p.base_radius * pulse
             base_col = color_palettes[p.color_idx]
             alpha = p.base_alpha * fade
 
-            # Foreground subtle glow halo
-            if p.depth > 0.75:
-                cr.set_source_rgba(*self.oled_color(with_alpha(base_col, alpha * 0.20)))
-                cr.arc(p.x, p.y, r * 2.2, 0, math.pi * 2)
+            # Glow halo for depth
+            if p.depth > 0.55:
+                cr.set_source_rgba(*self.oled_color(with_alpha(base_col, alpha * 0.28)))
+                cr.arc(p.x, p.y, r * 2.6, 0, math.pi * 2)
                 cr.fill()
 
             cr.set_source_rgba(*self.oled_color(with_alpha(base_col, alpha)))

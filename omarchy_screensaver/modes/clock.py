@@ -117,9 +117,18 @@ class ClockMode(BaseMode):
         start_x = cx - total_clock_w * 0.5
         clock_y = cy - h_h * 0.5 - 20.0
 
-        # Draw Hours with subtle soft ambient glow
-        primary_c = self.oled_color(with_alpha(self.theme.foreground, alpha * 0.95))
+        # Draw Hours with contrast scrim + subtle soft ambient glow
+        primary_c = self.oled_color(self.theme.text_primary_color(alpha * 0.96))
         glow_c = with_alpha(self.theme.accent, alpha * 0.25)
+        bg_c = self.theme.background
+        if self.theme.is_dark:
+            scrim_c = (min(bg_c[0], 0.05), min(bg_c[1], 0.06), min(bg_c[2], 0.08), alpha * 0.72)
+        else:
+            scrim_c = (max(bg_c[0], 0.93), max(bg_c[1], 0.93), max(bg_c[2], 0.96), alpha * 0.24)
+
+        cr.set_source_rgba(*scrim_c)
+        cr.move_to(start_x, clock_y + 2.0)
+        PangoCairo.show_layout(cr, layout_h)
 
         cr.set_source_rgba(*glow_c)
         for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
@@ -130,15 +139,22 @@ class ClockMode(BaseMode):
         cr.move_to(start_x, clock_y)
         PangoCairo.show_layout(cr, layout_h)
 
-        # Draw Colon with smooth pulsation
+        # Draw Colon with smooth pulsation + contrast scrim
         colon_x = start_x + w_h + spacing
-        colon_c = self.oled_color(with_alpha(self.theme.accent, alpha * colon_alpha))
+        colon_c = self.oled_color(with_alpha(self.theme.text_accent_color(1.0), alpha * colon_alpha))
+        cr.set_source_rgba(scrim_c[0], scrim_c[1], scrim_c[2], scrim_c[3] * colon_alpha)
+        cr.move_to(colon_x, clock_y + 2.0)
+        PangoCairo.show_layout(cr, layout_c)
         cr.set_source_rgba(*colon_c)
         cr.move_to(colon_x, clock_y)
         PangoCairo.show_layout(cr, layout_c)
 
         # Draw Minutes
         mins_x = colon_x + w_c + spacing
+        cr.set_source_rgba(*scrim_c)
+        cr.move_to(mins_x, clock_y + 2.0)
+        PangoCairo.show_layout(cr, layout_m)
+
         cr.set_source_rgba(*glow_c)
         for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             cr.move_to(mins_x + dx, clock_y + dy)
@@ -152,35 +168,39 @@ class ClockMode(BaseMode):
         if self.config.clock_show_seconds:
             secs_x = mins_x + w_m + spacing
             secs_y = clock_y + h_h * 0.48
-            secs_c = self.oled_color(with_alpha(self.theme.muted, alpha * 0.85))
+            secs_c = self.oled_color(self.theme.text_secondary_color(alpha * 0.90))
+            cr.set_source_rgba(*scrim_c)
+            cr.move_to(secs_x, secs_y + 1.5)
+            PangoCairo.show_layout(cr, layout_s)
             cr.set_source_rgba(*secs_c)
             cr.move_to(secs_x, secs_y)
             PangoCairo.show_layout(cr, layout_s)
 
-        # 3. Floating Typographic Date (Zero static divider lines)
+        # 3. Floating Typographic Date (Frosted pill for reliable legibility over 10px blur)
+        date_h = 0.0
+        date_y1 = clock_y + h_h + 28.0
         if self.config.clock_show_date:
             weekday_str = time.strftime("%A", now).upper()
             date_str = time.strftime("%d · %B · %Y", now).upper()
 
-            date_y1 = clock_y + h_h + 26.0
-            self.draw_text(
+            _, date_h = self.draw_text(
                 cr,
                 f"{weekday_str}  —  {date_str}",
                 cx,
                 date_y1,
                 self.FONT_SANS,
                 date_font_size,
-                self.oled_color(with_alpha(self.theme.foreground, alpha * 0.75)),
+                self.oled_color(self.theme.text_secondary_color(alpha * 0.96)),
                 align="center",
                 weight=Pango.Weight.MEDIUM,
                 max_width=width * 0.86,
+                backdrop=True,
+                backdrop_alpha=0.68,
             )
 
-        # 4. Floating System Telemetry (Minimal holographic row with dot glyphs)
+        # 4. Floating System Telemetry (Minimal holographic row with frosted pill)
         if self.config.clock_show_system_info and self.metrics:
             m = self.metrics
-            telem_y = clock_y + h_h + (62.0 if self.config.clock_show_date else 32.0)
-
             # Minimalist dot-separated floating row with GPU & Power
             telem_text = (
                 f"CPU {m.cpu_percent:04.1f}%   ·   "
@@ -189,6 +209,13 @@ class ClockMode(BaseMode):
                 f"BAT {m.battery_percent}%   ·   "
                 f"UP {m.uptime_str}"
             )
+            _, sys_h = self.measure_text(cr, telem_text, self.FONT_MONO, sys_font_size, max_width=width * 0.86)
+            if self.config.clock_show_date and date_h > 0:
+                date_pad_y = max(3.5, date_font_size * 0.30)
+                sys_pad_y = max(3.5, sys_font_size * 0.30)
+                telem_y = date_y1 + date_h * 0.5 + date_pad_y + 12.0 + sys_pad_y + sys_h * 0.5
+            else:
+                telem_y = clock_y + h_h + 32.0
             self.draw_text(
                 cr,
                 telem_text,
@@ -196,8 +223,10 @@ class ClockMode(BaseMode):
                 telem_y,
                 self.FONT_MONO,
                 sys_font_size,
-                self.oled_color(with_alpha(self.theme.muted, alpha * 0.60)),
+                self.oled_color(self.theme.text_muted_color(alpha * 0.95)),
                 align="center",
                 weight=Pango.Weight.NORMAL,
                 max_width=width * 0.86,
+                backdrop=True,
+                backdrop_alpha=0.72,
             )

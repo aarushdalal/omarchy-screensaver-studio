@@ -1,14 +1,14 @@
 # Aurora Flow — Audio Visualizer
 
-Aurora Flow follows the desktop palette and gives track information, measured audio and background motion separate space. The track title stays above the aurora ribbons; long titles, artists and albums are shortened to fit. The whole layout scales with the display.
+Aurora Flow follows the desktop palette and anchors its live wave and spectrum stage across the full width at the bottom of the screen. Above the waves, a frosted media card displays the active track's album poster (`mpris:artUrl`), title, artist, album, and player, paired with a dedicated `LOW / MID / HIGH` activity dock directly beneath it.
 
 ## What moves and what it means
 
-- **Spectrum bars:** live output-monitor energy arranged from low to high frequencies. Attack is fast and release is smooth. The underlying capture spans approximately 40 Hz–11.5 kHz; any configured 8–64 display bars include both ends of that range.
-- **Floating peak caps:** briefly hold recent transients, then fall toward the bars. They are separate from the current levels.
-- **LOW / MID / HIGH activity meters:** averages of three equal regions of the logarithmic spectrum. These are relative, equalized activity readings, not calibrated loudness, dB, speaker volume or a hearing-safety measurement.
-- **Aurora ribbons and stardust:** decorative ambience. Ribbons respond to band energy; their quiet idle motion does not represent measured sound.
-- **Reflections:** a faint visual echo of the bars beneath the baseline.
+- **Full-width spectrum bars & contour waves:** live output-monitor energy arranged from low to high frequencies across the entire bottom edge of the display. Attack is fast and release uses CAVA physics. The underlying capture spans approximately 40 Hz–11.5 kHz; any configured 8–64 display bars include both ends of that range.
+- **Floating peak caps:** briefly hold recent transients, then fall toward the bars under CAVA gravity. They are separate from the current levels.
+- **LOW / MID / HIGH activity dock:** averages of three equal regions of the logarithmic spectrum, presented in a dedicated frosted dock below the song poster card. These are relative, equalized activity readings, not calibrated loudness, dB, speaker volume or a hearing-safety measurement.
+- **Song poster & fallback emblem:** asynchronously loads `mpris:artUrl` (`file://`, `http(s)://`, `data:image/...`) into a rounded cover frame, falling back to a minimal theme-accent vinyl disc when no track cover is available.
+- **Reflections & ambience:** a subtle waterline reflection beneath the bottom contour and gentle sky stardust.
 
 The spectrum responds to actual desktop audio even when the source has no media-player metadata. With player metadata, it shows title, artist, album and player. A paused player's old title is hidden if another source supplies live audio. On silence the bars and peaks decay to zero; background ribbons may continue moving.
 

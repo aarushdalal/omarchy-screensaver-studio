@@ -1,5 +1,9 @@
 # Screensaver Studio release notes
 
+## 2.0.0-beta.8 — Full-width Audio Visualizer, Song Poster & 60 FPS Frosted Stage
+
+The [beta.8 prerelease](https://github.com/aarushdalal/omarchy-screensaver-studio/releases/tag/v2.0.0-beta.8) upgrades **Aurora Flow** (`visualizer`) with a full-width, bottom-anchored audio wave and CAVA spectrum stage, asynchronous MPRIS album poster display (`mpris:artUrl`), a dedicated `LOW / MID / HIGH` dock beneath the track card, and 60 FPS offscreen surface caching, alongside WCAG contrast-aware frosted glass updates across the classic mode suite.
+
 ## 2.0.0-beta.7 — Complete showcase downloads & lock screen blur alignment
 
 The 2.0 beta ships 42 installable modes across four collections. The [beta.7 prerelease](https://github.com/aarushdalal/omarchy-screensaver-studio/releases/tag/v2.0.0-beta.7) aligns the wallpaper backdrop with the native lock screen method (fast half-resolution downsampling, 12px Gaussian blur, bilinear upscale, zero black blend dimming, and direct reuse of `~/.cache/omarchy/lockscreen/background-blur.png`), adds CAVA audio spectrum smoothing, and adds 42 individual WebM previews. Use the release’s **Source code** archive or a clone of the tag to install the live screensavers. See the [mode catalogue](../README.md#showcase-gallery) for names and launch IDs, and [recording details](SHOWCASE.md) for the preview formats and capture scope.

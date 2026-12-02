@@ -24,10 +24,11 @@ class CelestialOrbitMode(AmbientMode):
         self.starfield(cr, width, height, 0.6)
         cx, cy = self.anchor(width, height)
         base = min(width * 0.39, height * 0.57)
-        colors = [self.theme.accent_rgb, self.theme.secondary_rgb, self.theme.foreground[:3]]
-        halo(cr, cx, cy, 36 * scale, colors[0], 0.32 * self.fade)
-        cr.arc(cx, cy, 4.2 * scale, 0, TAU)
-        cr.set_source_rgba(*colors[2], 0.75 * self.fade); cr.fill()
+        colors = [self.theme.accent_rgb, self.theme.secondary_rgb, self.theme.bright_foreground[:3]]
+        halo(cr, cx, cy, 58 * scale, colors[0], 0.45 * self.fade)
+        halo(cr, cx, cy, 24 * scale, colors[1], 0.55 * self.fade)
+        cr.arc(cx, cy, 6.0 * scale, 0, TAU)
+        cr.set_source_rgba(*colors[2], 0.92 * self.fade); cr.fill()
         for index, (size, e, speed, orientation) in enumerate(self.ORBITS):
             color = colors[index % 3]
             def at(mean):
@@ -35,8 +36,8 @@ class CelestialOrbitMode(AmbientMode):
                 return cx + x, cy + y
             guide = [at(TAU * i / 128) for i in range(128)]
             smooth_path(cr, guide, closed=True)
-            cr.set_source_rgba(*color, 0.17 * self.fade)
-            cr.set_line_width(0.8 * scale); cr.stroke()
+            cr.set_source_rgba(*color, 0.32 * self.fade)
+            cr.set_line_width(1.15 * scale); cr.stroke()
             mean = self.time * speed + index * 1.6
             # Trail duration is measured in seconds, independent of FPS or resize.
             for i in range(48):
@@ -44,9 +45,11 @@ class CelestialOrbitMode(AmbientMode):
                 q = at(mean - (47 - i) * 0.11)
                 f = (i + 1) / 48
                 cr.move_to(*p); cr.line_to(*q)
-                cr.set_source_rgba(*color, f * f * 0.58 * self.fade)
-                cr.set_line_width((0.8 + f * 1.8) * scale); cr.stroke()
+                cr.set_source_rgba(*color, f * f * 0.85 * self.fade)
+                cr.set_line_width((1.1 + f * 2.4) * scale); cr.stroke()
             x, y = at(mean)
-            halo(cr, x, y, (12 + index * 2) * scale, color, 0.36 * self.fade)
-            cr.arc(x, y, (3.2 + index * 0.5) * scale, 0, TAU)
-            cr.set_source_rgba(*color, 0.8 * self.fade); cr.fill()
+            halo(cr, x, y, (18 + index * 3) * scale, color, 0.52 * self.fade)
+            cr.arc(x, y, (4.2 + index * 0.65) * scale, 0, TAU)
+            cr.set_source_rgba(*color, 0.95 * self.fade); cr.fill()
+            cr.arc(x, y, (1.8 + index * 0.25) * scale, 0, TAU)
+            cr.set_source_rgba(*colors[2], 0.85 * self.fade); cr.fill()

@@ -54,24 +54,27 @@ class CyberNexusMode(AmbientMode):
         cx, cy = self.anchor(width, height)
         cr.save(); cr.translate(cx - width * 0.5, cy - height * 0.5)
         color = self.theme.accent_rgb
-        cr.set_line_width(0.8 * scale)
+        bright = self.theme.bright_foreground[:3]
+        cr.set_line_width(1.25 * scale)
         for u, v in self.edges:
             x1, y1 = self.nodes[u]; x2, y2 = self.nodes[v]
             cr.move_to(x1, y1); cr.line_to(x2, y2)
-        cr.set_source_rgba(*color, 0.24 * self.fade); cr.stroke()
+        cr.set_source_rgba(*color, 0.42 * self.fade); cr.stroke()
         for x, y in self.nodes:
             # Each circle needs a fresh subpath: otherwise Cairo fills triangles
             # joining consecutive circles across the entire mesh.
-            cr.new_sub_path(); cr.arc(x, y, 1.3 * scale, 0, TAU)
-        cr.set_source_rgba(*color, 0.36 * self.fade); cr.fill()
+            cr.new_sub_path(); cr.arc(x, y, 2.0 * scale, 0, TAU)
+        cr.set_source_rgba(*self.theme.secondary_rgb, 0.55 * self.fade); cr.fill()
         for i, (u, v, progress, speed) in enumerate(self.packets):
             x1, y1 = self.nodes[u]; x2, y2 = self.nodes[v]
             x, y = x1 + (x2 - x1) * progress, y1 + (y2 - y1) * progress
             c = color if i % 3 else self.theme.secondary_rgb
-            halo(cr, x, y, 9 * scale, c, 0.32 * self.fade)
-            cr.set_source_rgba(*c, 0.65 * self.fade)
-            cr.set_line_width(1.8 * scale)
-            start = max(0, progress - 0.24)
+            halo(cr, x, y, 16 * scale, c, 0.55 * self.fade)
+            cr.set_source_rgba(*c, 0.88 * self.fade)
+            cr.set_line_width(2.6 * scale)
+            start = max(0, progress - 0.45)
             cr.move_to(x1 + (x2 - x1) * start, y1 + (y2 - y1) * start)
             cr.line_to(x, y); cr.stroke()
+            cr.new_path(); cr.arc(x, y, 2.4 * scale, 0, TAU)
+            cr.set_source_rgba(*bright, 0.90 * self.fade); cr.fill()
         cr.restore()

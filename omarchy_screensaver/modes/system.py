@@ -131,75 +131,89 @@ class SystemDashboardMode(BaseMode):
                 return f'{value:.2f} {unit}'
             value /= 1024
 
-    def _text(self, cr, text, x, y, size=12, role='body', align='left', width=None):
-        colors = {'body': self.theme.foreground, 'muted': self.theme.dark_foreground,
-                  'accent': self.theme.accent, 'secondary': self.theme.secondary}
+    def _text(self, cr, text, x, y, size=12, role='body', align='left', width=None, backdrop=False):
         alpha = self.fade_in * self.luminance_factor
-        if role == 'muted':
-            alpha *= 0.80
+        if role == 'body':
+            color = self.theme.text_primary_color(alpha)
+        elif role == 'muted':
+            color = self.theme.text_muted_color(alpha)
+        elif role == 'accent':
+            color = self.theme.text_accent_color(alpha)
+        elif role == 'secondary':
+            color = self.theme.text_secondary_accent_color(alpha)
+        else:
+            color = self.theme.text_secondary_color(alpha)
         return self.draw_text(cr, text, x, y, self.FONT_MONO, size,
-                              with_alpha(colors[role], alpha), align=align,
+                              color, align=align,
                               weight=Pango.Weight.BOLD if role == 'accent' else Pango.Weight.NORMAL,
-                              max_width=width)
+                              max_width=width, shadow=True, backdrop=backdrop)
 
     def _card(self, cr, x, y, w, h):
-        self.draw_rounded_rect(cr, x, y, w, h, 16)
-        cr.set_source_rgba(*with_alpha(self.theme.surface, 0.24 * self.fade_in))
-        cr.fill_preserve()
-        cr.set_source_rgba(*with_alpha(self.theme.accent, 0.15 * self.fade_in))
-        cr.set_line_width(0.9)
-        cr.stroke()
+        self.draw_glass_box(cr, x, y, w, h, 16, alpha=0.76 * self.fade_in, border_alpha=0.28)
 
     def _section(self, cr, number, title, y, hint=''):
-        self._text(cr, number, 64, y, 11.5, 'accent')
-        self._text(cr, title, 98, y, 11.5, 'muted')
+        # Size the section pill symmetrically around both the bold number and title text
+        nw, nh = self.measure_text(cr, number, self.FONT_MONO, 11.5, Pango.Weight.BOLD)
+        tw, th = self.measure_text(cr, title, self.FONT_MONO, 11.5, Pango.Weight.NORMAL)
+        pad_x, pad_y, gap = 12.0, 4.5, 12.0
+        pill_x = 56.0
+        num_x = pill_x + pad_x
+        title_x = num_x + nw + gap
+        pill_w = pad_x * 2.0 + nw + gap + tw
+        pill_h = max(24.0, max(nh, th) + pad_y * 2.0)
+        self.draw_glass_box(cr, pill_x, y - pill_h * 0.5, pill_w, pill_h, 9, alpha=0.74 * self.fade_in, border_alpha=0.22)
+        self._text(cr, number, num_x, y, 11.5, 'accent')
+        self._text(cr, title, title_x, y, 11.5, 'muted')
         if hint:
-            self._text(cr, hint, 1536, y, 10, 'muted', 'right')
+            hint_max_w = max(140.0, 1536.0 - (pill_x + pill_w + 36.0))
+            self._text(cr, hint, 1536, y, 10, 'muted', 'right', width=hint_max_w, backdrop=True)
 
     def _ring(self, cr, cx, cy, radius, value, color, peak=None, lively=True):
         start, span = math.pi * 0.75, math.pi * 1.5
         end = start + span * min(100, max(0, value)) / 100
         fade = self.fade_in * self.luminance_factor
+        ring_color = self.theme.graphic_color(color, 1.0)
         cr.set_line_cap(cairo.LINE_CAP_ROUND)
         cr.new_path(); cr.arc(cx, cy, radius, start, start + span)
-        cr.set_source_rgba(*with_alpha(self.theme.accent, 0.15 * fade))
+        cr.set_source_rgba(*self.theme.track_arc_color(fade))
         cr.set_line_width(5); cr.stroke()
         for tick in range(21):
             angle = start + span * tick / 20
             inner = radius - (9 if tick % 5 == 0 else 5)
             cr.move_to(cx + math.cos(angle) * inner, cy + math.sin(angle) * inner)
             cr.line_to(cx + math.cos(angle) * (radius - 2), cy + math.sin(angle) * (radius - 2))
-        cr.set_source_rgba(*with_alpha(self.theme.foreground, 0.18 * fade))
+        cr.set_source_rgba(*self.theme.track_tick_inactive_color(fade))
         cr.set_line_width(1); cr.stroke()
         if value > 0.1:
             cr.new_path(); cr.arc(cx, cy, radius, start, end)
-            cr.set_source_rgba(*with_alpha(color, 0.12 * fade)); cr.set_line_width(12); cr.stroke()
+            cr.set_source_rgba(*with_alpha(ring_color, 0.14 * fade)); cr.set_line_width(12); cr.stroke()
             cr.new_path(); cr.arc(cx, cy, radius, start, end)
-            cr.set_source_rgba(*with_alpha(color, 0.88 * fade)); cr.set_line_width(4.3); cr.stroke()
+            cr.set_source_rgba(*with_alpha(ring_color, 0.90 * fade)); cr.set_line_width(4.3); cr.stroke()
             # A short needle rides the true value; it never sweeps over the numerals.
             cr.move_to(cx + math.cos(end) * (radius - 13), cy + math.sin(end) * (radius - 13))
             cr.line_to(cx + math.cos(end) * (radius + 5), cy + math.sin(end) * (radius + 5))
-            cr.set_source_rgba(*with_alpha(self.theme.foreground, fade))
+            cr.set_source_rgba(*self.theme.text_primary_color(fade))
             cr.set_line_width(2); cr.stroke()
         if peak is not None:
             angle = start + span * min(100, peak) / 100
             cr.move_to(cx + math.cos(angle) * (radius + 10), cy + math.sin(angle) * (radius + 10))
             cr.line_to(cx + math.cos(angle) * (radius + 17), cy + math.sin(angle) * (radius + 17))
-            cr.set_source_rgba(*with_alpha(color, 0.45 * fade)); cr.set_line_width(2); cr.stroke()
+            cr.set_source_rgba(*with_alpha(ring_color, 0.55 * fade)); cr.set_line_width(2); cr.stroke()
         if lively:
             # Quiet rotating rim glint, visually distinct from the measurement needle.
             angle = self.time * 0.22 + self.monitor_index
             cr.new_path(); cr.arc(cx, cy, radius * 0.78, angle, angle + 0.3)
-            cr.set_source_rgba(*with_alpha(color, 0.18 * fade)); cr.set_line_width(1); cr.stroke()
+            cr.set_source_rgba(*with_alpha(ring_color, 0.20 * fade)); cr.set_line_width(1); cr.stroke()
 
     def _bar(self, cr, x, y, w, value, color):
+        bar_color = self.theme.graphic_color(color, 1.0)
         cr.set_line_width(4); cr.set_line_cap(cairo.LINE_CAP_ROUND)
         cr.move_to(x, y); cr.line_to(x + w, y)
-        cr.set_source_rgba(*with_alpha(self.theme.accent, 0.12 * self.fade_in)); cr.stroke()
+        cr.set_source_rgba(*self.theme.track_arc_color(self.fade_in)); cr.stroke()
         amount = min(1, max(0, value / 100))
         if amount:
             cr.move_to(x, y); cr.line_to(x + w * amount, y)
-            cr.set_source_rgba(*with_alpha(color, 0.65 * self.fade_in)); cr.stroke()
+            cr.set_source_rgba(*with_alpha(bar_color, 0.78 * self.fade_in)); cr.stroke()
 
     @staticmethod
     def _rate(value):
@@ -213,33 +227,44 @@ class SystemDashboardMode(BaseMode):
         cr.save(); cr.rectangle(x - 2, y - 6, w + 4, h + 12); cr.clip()
         for fraction in (0, .5, 1):
             cr.move_to(x, y + fraction * h); cr.line_to(x + w, y + fraction * h)
-        cr.set_source_rgba(*with_alpha(self.theme.accent, .10 * self.fade_in))
+        cr.set_source_rgba(*self.theme.track_arc_color(self.fade_in))
         cr.set_line_width(.8); cr.stroke()
         for index, (data, color) in enumerate(series):
+            series_color = self.theme.graphic_color(color, 1.0)
             data = list(data)[-120:] or [0, 0]
             if len(data) == 1:
                 data = data * 2
             points = [(x + i * w / (len(data) - 1), y + h * (1 - min(1, max(0, v / max(1, maximum)))))
                       for i, v in enumerate(data)]
             smooth_path(cr, points)
-            cr.set_source_rgba(*with_alpha(color, .75 * self.fade_in))
+            cr.set_source_rgba(*with_alpha(series_color, .82 * self.fade_in))
             cr.set_line_width(1.8 if index == 0 else 1.3)
             cr.set_dash([] if index == 0 else [5, 4]); cr.stroke(); cr.set_dash([])
             px, py = points[-1]
             cr.new_path(); cr.arc(px, py, 3.5 + math.sin(self.time * 1.5) * .5, 0, math.tau)
-            cr.set_source_rgba(*with_alpha(color, .5 * self.fade_in)); cr.fill()
+            cr.set_source_rgba(*with_alpha(series_color, .55 * self.fade_in)); cr.fill()
         scan = x + (self.time * .045 % 1) * w
         cr.move_to(scan, y); cr.line_to(scan, y + h)
-        cr.set_source_rgba(*with_alpha(self.theme.accent, .09 * self.fade_in))
+        cr.set_source_rgba(*self.theme.track_arc_color(self.fade_in * 0.8))
         cr.set_line_width(1); cr.stroke()
         cr.restore()
 
     def _detail_card(self, cr, x, title, rows):
-        self._card(cr, x, 746, 464, 218)
-        self._text(cr, title, x + 18, 768, 11.5, 'accent')
+        card_w, card_h = 464.0, 218.0
+        pad_x = 18.0
+        self._card(cr, x, 746, card_w, card_h)
+        self._text(cr, title, x + pad_x, 768, 11.5, 'accent', width=card_w - pad_x * 2.0)
+        if not rows:
+            return
+        max_label_w = max(self.measure_text(cr, label, self.FONT_MONO, 10)[0] for label, _ in rows)
+        label_w = min(144.0, max(78.0, max_label_w + 4.0))
+        val_x = x + pad_x + label_w + 14.0
+        val_w = max(140.0, (x + card_w - pad_x) - val_x)
+        row_step = min(17.0, (746.0 + card_h - 14.0 - 792.0) / max(1, len(rows) - 1)) if len(rows) > 10 else 17.0
         for i, (label, value) in enumerate(rows):
-            self._text(cr, label, x + 18, 792 + i * 17, 10, 'muted', width=108)
-            self._text(cr, value, x + 142, 792 + i * 17, 10, width=304)
+            ry = 792.0 + i * row_step
+            self._text(cr, label, x + pad_x, ry, 10, 'muted', width=label_w)
+            self._text(cr, value, val_x, ry, 10, width=val_w)
 
     def render(self, cr, width, height, scale):
         self.clear_background(cr, width, height)
@@ -255,15 +280,20 @@ class SystemDashboardMode(BaseMode):
             self._cached_sec = sec
             self._clock = time.strftime('%H:%M:%S' if self.config.clock_format_24h else '%I:%M:%S %p')
             self._date = time.strftime('%A · %d %B %Y').upper()
-        self._text(cr, 'SYSTEM COCKPIT', 64, 55, 24, 'accent')
-        self._text(cr, self.startup_caption(), 64, 92, 10, 'muted')
-        self._text(cr, self._clock, 1536, 51, 26, align='right')
-        self._text(cr, self._date, 1536, 89, 10, 'muted', 'right')
+        self._card(cr, 64, 24, 1472, 86)
+        clock_w, _ = self.measure_text(cr, self._clock, self.FONT_MONO, 26)
+        date_w, _ = self.measure_text(cr, self._date, self.FONT_MONO, 10)
+        header_left_w = max(240.0, 1516.0 - max(clock_w, date_w) - 84.0 - 28.0)
+        self._text(cr, 'SYSTEM COCKPIT', 84, 53, 24, 'accent', width=header_left_w)
+        self._text(cr, self.startup_caption(), 84, 90, 10, 'muted', width=header_left_w)
+        self._text(cr, self._clock, 1516, 49, 26, align='right', width=560)
+        self._text(cr, self._date, 1516, 87, 10, 'muted', 'right', width=560)
         m = self.metrics
         if m is None:
             self._text(cr, 'Waiting for the first system sample…', 800, 480, 14, 'muted', 'center')
             cr.restore(); return
-        accent, secondary = self.theme.accent, self.theme.secondary
+        accent = self.theme.graphic_accent_color(1.0)
+        secondary = self.theme.graphic_secondary_color(1.0)
         self._section(cr, '01', 'CORE LOAD', 137, 'NEEDLE = CURRENT  ·  OUTER MARK = RECENT PEAK')
         for i, (key, label, sub) in enumerate([
             ('cpu', 'CPU', f'{m.cpu_freq_avg_ghz:.2f} GHz · {m.cpu_temp_c:.0f}°C' if getattr(m, 'cpu_temp_valid', False) else f'{m.cpu_freq_avg_ghz:.2f} GHz'),
@@ -274,16 +304,18 @@ class SystemDashboardMode(BaseMode):
             with self._component(cr, self.STARTUP_OFFSETS[key]):
                 self._card(cr, x, 158, 464, 245)
                 if not self.startup_complete:
-                    self._text(cr, self.instrument_phase(key), x + 442, 179, 8, 'muted', 'right')
+                    self._text(cr, self.instrument_phase(key), x + 442, 179, 8, 'muted', 'right', width=100)
                 color = secondary if key == 'gpu' else accent
                 value = self.instrument_value(self.values[key], key)
                 available = key != 'gpu' or m.has_gpu
                 self._ring(cr, x + 232, 252, 74, value if available or self.instrument_phase(key) != 'LIVE' else 0, color, self.instrument_value(self.peaks[key][0], key))
-                self._text(cr, label, x + 232, 222, 12, 'muted', 'center')
-                self._text(cr, ('—' if self.instrument_phase(key) == 'WAITING' else f'{value:.1f}%') if available else 'N/A', x + 232, 257, 30, align='center')
-                self._text(cr, sub, x + 232, 325, 11, 'secondary', 'center', width=300)
+                self._text(cr, label, x + 232, 222, 12, 'muted', 'center', width=92)
+                val_str = ('—' if self.instrument_phase(key) == 'WAITING' else f'{value:.1f}%') if available else 'N/A'
+                val_pt = self.fit_font_size(cr, val_str, self.FONT_MONO, 28.0, 18.0, 96.0)
+                self._text(cr, val_str, x + 232, 257, val_pt, align='center', width=104)
+                self._text(cr, sub, x + 232, 325, 11, 'secondary', 'center', width=416)
                 if key == 'cpu':
-                    self._text(cr, f'CORE ACTIVITY  ·  {m.cpu_cores} THREADS', x + 22, 353, 10, 'muted')
+                    self._text(cr, f'CORE ACTIVITY  ·  {m.cpu_cores} THREADS', x + 22, 353, 10, 'muted', width=420)
                     # Group very large workstations so bars stay inside the instrument.
                     stride = max(1, math.ceil(len(self.cores) / 32))
                     bars = [sum(self.cores[j:j + stride]) / len(self.cores[j:j + stride])
@@ -296,12 +328,12 @@ class SystemDashboardMode(BaseMode):
                             bx = x + 22 + c * (bar_w + gap)
                             h = max(2, min(100, self.instrument_value(load, 'cpu')) * .22)
                             cr.rectangle(bx, 383 - h, bar_w, h)
-                            cr.set_source_rgba(*with_alpha(accent, (.25 + min(100, load) * .006) * self.fade_in)); cr.fill()
+                            cr.set_source_rgba(*with_alpha(accent, (.28 + min(100, load) * .006) * self.fade_in)); cr.fill()
                 elif key == 'gpu':
-                    self._text(cr, f'VRAM  {m.gpu_vram_used_mib:.0f} / {m.gpu_vram_total_mib:.0f} MB', x + 22, 353, 10, 'muted')
+                    self._text(cr, f'VRAM  {m.gpu_vram_used_mib:.0f} / {m.gpu_vram_total_mib:.0f} MB', x + 22, 353, 10, 'muted', width=420)
                     self._bar(cr, x + 22, 380, 420, self.instrument_value(m.gpu_vram_percent, 'gpu'), secondary)
                 else:
-                    self._text(cr, f'FREE {m.mem_avail_gib:.1f} GB  ·  SWAP {m.swap_used_gib:.1f} / {m.swap_total_gib:.1f} GB', x + 22, 353, 10, 'muted')
+                    self._text(cr, f'FREE {m.mem_avail_gib:.1f} GB  ·  SWAP {m.swap_used_gib:.1f} / {m.swap_total_gib:.1f} GB', x + 22, 353, 10, 'muted', width=420)
                     self._bar(cr, x + 22, 380, 420, self.instrument_value(m.swap_percent, 'mem'), accent)
         self._section(cr, '02', 'CAPACITY & THERMALS', 430)
         temperature_ok = getattr(m, 'cpu_temp_valid', False)
@@ -319,23 +351,34 @@ class SystemDashboardMode(BaseMode):
             with self._component(cr, self.STARTUP_OFFSETS[key]):
                 self._card(cr, x, 451, 338, 108)
                 self._ring(cr, x + 61, 505, 30, self.instrument_value(percent, key), accent, lively=False)
+                avail_w = 211.0
+                label_w = avail_w
                 if not self.startup_complete:
-                    self._text(cr, self.instrument_phase(key), x + 320, 459, 7, 'muted', 'right')
-                self._text(cr, label, x + 113, 474, 10, 'muted')
-                self._text(cr, value, x + 113, 504, 24)
-                self._text(cr, detail, x + 113, 541, 9.5, 'muted', width=210)
+                    phase_str = self.instrument_phase(key)
+                    phase_w, _ = self.measure_text(cr, phase_str, self.FONT_MONO, 7)
+                    label_w = max(80.0, avail_w - phase_w - 12.0)
+                    self._text(cr, phase_str, x + 320, 459, 7, 'muted', 'right', width=80)
+                self._text(cr, label, x + 113, 474, 10, 'muted', width=label_w)
+                val_pt = self.fit_font_size(cr, value, self.FONT_MONO, 24.0, 14.0, avail_w)
+                self._text(cr, value, x + 113, 504, val_pt, width=avail_w)
+                self._text(cr, detail, x + 113, 541, 9.5, 'muted', width=avail_w)
         with self._component(cr, 2.55):
             self._section(cr, '03', 'ACTIVITY', 588, 'SOLID = CPU / RECEIVE  ·  DASHED = GPU / SEND')
-            for x, w, title in [(64, 716, 'PROCESSOR HISTORY'), (820, 716, 'NETWORK THROUGHPUT')]:
+            cpu_stats = f'CPU {self.values["cpu"]:.0f}%   GPU {self.values["gpu"]:.0f}%'
+            net_stats = f'↓ {self._rate(m.net_rx_rate)}   ↑ {self._rate(m.net_tx_rate)}'
+            cpu_sw, _ = self.measure_text(cr, cpu_stats, self.FONT_MONO, 10)
+            net_sw, _ = self.measure_text(cr, net_stats, self.FONT_MONO, 10)
+            for x, w, title, stat_w in [(64, 716, 'PROCESSOR HISTORY', cpu_sw), (820, 716, 'NETWORK THROUGHPUT', net_sw)]:
                 self._card(cr, x, 609, w, 110)
-                self._text(cr, title, x + 18, 630, 10, 'accent')
-            self._text(cr, f'CPU {self.values["cpu"]:.0f}%   GPU {self.values["gpu"]:.0f}%', 760, 630, 10, 'muted', 'right')
+                title_w = max(140.0, (w - 38.0) - min(360.0, stat_w) - 16.0)
+                self._text(cr, title, x + 18, 630, 10, 'accent', width=title_w)
+            self._text(cr, cpu_stats, 760, 630, 10, 'muted', 'right', width=360)
             self._plot(cr, 84, 652, 676, 47, [(m.cpu_history, accent), (m.gpu_history, secondary)], 100)
-            self._text(cr, f'↓ {self._rate(m.net_rx_rate)}   ↑ {self._rate(m.net_tx_rate)}', 1516, 630, 10, 'muted', 'right')
+            self._text(cr, net_stats, 1516, 630, 10, 'muted', 'right', width=360)
             net_max = max([1024, *m.net_rx_history, *m.net_tx_history]) * 1.15
             self._plot(cr, 840, 652, 676, 47, [(m.net_rx_history, accent), (m.net_tx_history, secondary)], net_max)
-            self._text(cr, 'LAST MINUTE', 84, 708, 8.5, 'muted')
-            self._text(cr, f'AUTO SCALE  {self._rate(net_max)}', 1516, 708, 8.5, 'muted', 'right')
+            self._text(cr, 'LAST MINUTE', 84, 708, 8.5, 'muted', width=260)
+            self._text(cr, f'AUTO SCALE  {self._rate(net_max)}', 1516, 708, 8.5, 'muted', 'right', width=360)
         pressure = []
         for key in ('cpu', 'memory', 'io'):
             p = getattr(m, 'pressure_' + key, None)
@@ -377,9 +420,14 @@ class SystemDashboardMode(BaseMode):
                 ('GOVERNOR', m.cpu_governor),
                 ('UPTIME', m.uptime_str),
             ])
-        self._text(cr, 'DAILY * = TRACKED TODAY', 850, 981, 9, 'muted', 'center', width=400)
-        self._text(cr, m.cpu_model.replace(' with Radeon Graphics', ''), 64, 981, 9.5, 'muted', width=750)
-        self._text(cr, f'{m.user}@{m.hostname}  ·  {m.primary_net_iface}', 1536, 981, 9.5, 'muted', 'right', width=700)
+        footer_center = 'DAILY * = TRACKED TODAY'
+        cw, _ = self._text(cr, footer_center, 800, 981, 9, 'muted', 'center', width=360, backdrop=True)
+        pill_pad = max(8.0, 9.0 * 0.65)
+        center_half = cw * 0.5 + pill_pad
+        left_w = max(120.0, (800.0 - center_half) - 64.0 - 20.0)
+        right_w = max(120.0, 1536.0 - (800.0 + center_half) - 20.0)
+        self._text(cr, m.cpu_model.replace(' with Radeon Graphics', ''), 64, 981, 9.5, 'muted', width=left_w, backdrop=True)
+        self._text(cr, f'{m.user}@{m.hostname}  ·  {m.primary_net_iface}', 1536, 981, 9.5, 'muted', 'right', width=right_w, backdrop=True)
         cr.restore()
 
 

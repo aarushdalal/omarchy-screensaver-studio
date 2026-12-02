@@ -1,6 +1,6 @@
 # Screensaver Studio showcase
 
-Watch all 42 modes in the [searchable browser gallery](https://aarushdalal.github.io/omarchy-screensaver-studio/) or download one silent 1920×1080 VP9 WebM per mode from [v2.0.0-beta.7](https://github.com/aarushdalal/omarchy-screensaver-studio/releases/tag/v2.0.0-beta.7). The [README catalogue](../README.md#showcase-gallery) lists every mode ID and links to its player and download.
+Watch all 42 modes in the [searchable browser gallery](https://aarushdalal.github.io/omarchy-screensaver-studio/) or download one silent 1920×1080 VP9 WebM per mode from [v2.0.0-beta.8](https://github.com/aarushdalal/omarchy-screensaver-studio/releases/tag/v2.0.0-beta.8). The [README catalogue](../README.md#showcase-gallery) lists every mode ID and links to its player and download.
 
 Each WebM is a video preview. To run the live screensavers, install the [tagged source](../README.md#installation) and open the mode browser or run a timed preview.
 

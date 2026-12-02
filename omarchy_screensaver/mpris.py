@@ -28,6 +28,7 @@ class MediaInfo:
         artist: str = "",
         album: str = "",
         is_playing: bool = False,
+        art_url: str = "",
     ):
         self.player = player
         self.status = status
@@ -35,6 +36,7 @@ class MediaInfo:
         self.artist = artist
         self.album = album
         self.is_playing = is_playing
+        self.art_url = art_url
 
     def __repr__(self):
         return f"<MediaInfo player={self.player} status={self.status} title={self.title!r}>"
@@ -98,6 +100,7 @@ class MprisClient:
                     else:
                         artist = str(artist_val)
                     album = str(meta.get("xesam:album", ""))
+                    art_url = str(meta.get("mpris:artUrl", "")).strip()
 
                     # Clean player name
                     clean_player = name.replace("org.mpris.MediaPlayer2.", "")
@@ -110,6 +113,7 @@ class MprisClient:
                         artist=artist.strip(),
                         album=album.strip(),
                         is_playing=(status.lower() == "playing"),
+                        art_url=art_url,
                     )
                     candidates.append(info)
                 except Exception:
