@@ -104,13 +104,35 @@ do_install() {
   for item in "$SCRIPT_DIR"/*; do
     local base="$(basename "$item")"
     case "$base" in
-      install.sh|README.md|LICENSE|CHANGELOG.md|project-manifest.json|docs|assets|.git|.gitignore|bin|hooks|systemd|examples|tests|tools|daemon_satisfying|omarchy_screensaver)
+      install.sh|README.md|LICENSE|CHANGELOG.md|project-manifest.json|docs|assets|.git|.gitignore|bin|hooks|systemd|examples|tests|tools|daemon_satisfying|omarchy_screensaver|rust)
         ;;
       *)
         run_cmd cp -r "$item" "$TARGET_PLUGIN_DIR/"
         ;;
     esac
   done
+
+  # Install or build native Rust omarchy-screensaver backend (with Python fallback preserved)
+  local rust_lib_dir="$HOME/.local/lib/daemonos-rust"
+  run_cmd mkdir -p "$rust_lib_dir"
+  if [[ -f "$SCRIPT_DIR/rust/Cargo.toml" ]] && command -v cargo >/dev/null 2>&1; then
+    echo "Building native Rust omarchy-screensaver backend..."
+    if (( DRY_RUN )); then
+      echo "[DRY-RUN] cargo build --release --manifest-path '$SCRIPT_DIR/rust/Cargo.toml' -p omarchy-screensaver && install -m 0755 ... '$rust_lib_dir/omarchy-screensaver'"
+    else
+      cargo build --release --manifest-path "$SCRIPT_DIR/rust/Cargo.toml" -p omarchy-screensaver &&
+        install -m 0755 "$SCRIPT_DIR/rust/target/release/omarchy-screensaver" "$rust_lib_dir/omarchy-screensaver" ||
+        echo "Note: Rust build skipped; Python fallback remains active."
+    fi
+  elif [[ "$(uname -m)" == "x86_64" ]] && command -v curl >/dev/null 2>&1; then
+    local asset_url="https://github.com/aarushdalal/omarchy-screensaver-studio/releases/download/v2.0.0-beta.9/omarchy-screensaver-linux-x86_64.tar.gz"
+    if (( DRY_RUN )); then
+      echo "[DRY-RUN] curl -fsSL '$asset_url' | tar -xz -C '$rust_lib_dir'"
+    else
+      curl -fsSL "$asset_url" | tar -xz -C "$rust_lib_dir" 2>/dev/null && chmod +x "$rust_lib_dir/omarchy-screensaver" ||
+        echo "Note: Prebuilt binary download skipped; Python fallback remains active."
+    fi
+  fi
 
   # Install CLI executables
   if [[ -d "$SCRIPT_DIR/bin" ]]; then

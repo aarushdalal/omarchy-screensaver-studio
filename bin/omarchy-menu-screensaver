@@ -4,6 +4,10 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$HOME/.local/share/omarchy/bin:$PATH"
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/omarchy-screensaver-browser-${UID}.lock"
 flock -n 9 || exit 0
+RUST_BIN="${DAEMONOS_RUST_DIR:-$HOME/.local/lib/daemonos-rust}/omarchy-screensaver"
+if [[ "${OMARCHY_SCREENSAVER_FORCE_PYTHON:-0}" != "1" && -x "$RUST_BIN" ]]; then
+  exec "$RUST_BIN" --multicall omarchy-menu-screensaver "$@"
+fi
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 share_dir="${XDG_DATA_HOME:-$HOME/.local/share}/omarchy-screensaver"
 if [[ -f "$share_dir/omarchy_screensaver/browser.py" ]]; then

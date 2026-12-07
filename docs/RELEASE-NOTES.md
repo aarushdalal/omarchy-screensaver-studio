@@ -1,5 +1,9 @@
 # Screensaver Studio release notes
 
+## 2.0.0-beta.9 — Native Rust Engine & Visualizer RefCell Crash Fix
+
+The [beta.9 prerelease](https://github.com/aarushdalal/omarchy-screensaver-studio/releases/tag/v2.0.0-beta.9) introduces the native Rust `omarchy-screensaver` backend (`rust/crates/omarchy-screensaver`, prebuilt `omarchy-screensaver-linux-x86_64.tar.gz`) rendering all 18 Cairo modes (`gtk4-rs`/`cairo-rs`/`pangocairo`) and 24 procedural GPU modes (`GLArea`/`glow`) with lower CPU load (-14% to -21% in Cairo modes) and 18–27% lower RAM, plus fixes the `RefCell already borrowed` panic on visualizer toggle.
+
 ## 2.0.0-beta.8 — Full-width Audio Visualizer, Song Poster & 60 FPS Frosted Stage
 
 The [beta.8 prerelease](https://github.com/aarushdalal/omarchy-screensaver-studio/releases/tag/v2.0.0-beta.8) upgrades **Aurora Flow** (`visualizer`) with a full-width, bottom-anchored audio wave and CAVA spectrum stage, asynchronous MPRIS album poster display (`mpris:artUrl`), a dedicated `LOW / MID / HIGH` dock beneath the track card, and 60 FPS offscreen surface caching, alongside WCAG contrast-aware frosted glass updates across the classic mode suite.

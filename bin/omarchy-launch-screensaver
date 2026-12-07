@@ -7,7 +7,7 @@ set -euo pipefail
 export PATH="$HOME/.local/bin:$HOME/.local/share/omarchy/bin:$PATH"
 
 # Exit early if screensaver is already running
-pgrep -f '[o]marchy_screensaver/main.py' >/dev/null 2>&1 && exit 0
+pgrep -f '([o]marchy_screensaver/main\.py|daemonos-rust/omarchy-screensaver)' >/dev/null 2>&1 && exit 0
 
 is_force=false
 clean_args=()

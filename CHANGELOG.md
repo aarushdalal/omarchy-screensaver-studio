@@ -1,3 +1,11 @@
+## 2.0.0-beta.9 (Preview / Beta) — 2026-12-07
+
+- **Native Rust Screensaver Engine (`omarchy-screensaver`)**:
+  - Replaced Python runtime overhead across all 42 screensaver modes (18 Cairo scenes via `gtk4-rs` + `cairo-rs` + `pangocairo`, and 24 DAEMON Satisfying GLES3 shader modes via `GLArea` + `glow`) with identical UI design, config, and shader parity.
+  - Measured 5s ambient savings: `-13.9%` to `-20.9%` CPU load in Cairo modes (`system`: `105.6% -> 90.9%`, `matrix`: `90.4% -> 71.5%`) and `-18.6%` to `-27.4%` lower peak RSS memory (`227.6 MB -> 165.3 MB` in `harmonograph` GPU mode).
+  - Updated `bin/omarchy-screensaver`, `bin/omarchy-menu-screensaver`, `bin/omarchy-satisfying-settings`, `bin/omarchy-launch-screensaver`, and `install.sh` to use the native Rust binary when installed (from prebuilt `x86_64` release asset or Cargo source) while preserving seamless Python fallback.
+- **RefCell Re-entrancy Crash Fix**: Fixed `RefCell already borrowed` panic when triggering `toggle_visualizer` or `dismiss` callbacks from GTK input controllers (`window.rs` / `app.rs`), verified across `--ambient` + `SIGUSR1` visualizer toggles.
+
 ## 2.0.0-beta.8 (Preview / Beta) — 2026-12-02
 
 - Full-width bottom-anchored Audio Visualizer (`Aurora Flow`):
