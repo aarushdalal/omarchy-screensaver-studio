@@ -68,7 +68,7 @@ class Engine:
             'dark_accent': self.dark_accent,
             'foreground': self.foreground,
         }
-        self.intensity = float(np.clip(self.params.get('brightness', .65), .03, 1.))
+        self.intensity = float(np.clip(self.params.get('brightness', .90), .03, 1.))
         self.speed = float(np.clip(self.params.get('speed', 1.), .1, 3.))
         if self.params.get('reduced_motion', False):
             self.speed *= .35
@@ -347,7 +347,7 @@ class Engine:
         elif self.effect == 'harmonograph':
             g.BindFramebuffer(0x8D40, self.aa_target.fb)
             g.Viewport(0, 0, self.w, self.h)
-            cycle = 150.
+            cycle = 64.
             p = self.time % cycle
             last = old % cycle
             if p < last:
@@ -359,23 +359,28 @@ class Engine:
                     self.params.get('frequency_ratio', 3), self.params.get('damping', .006),
                 )
                 last = 0
-            a = int(min(last / 112, 1) * 36000)
-            b = int(min(p / 112, 1) * 36000)
+            # Seed initial arc at t=0 so an intricate curve is visible immediately
+            eff_last = 0 if (old == 0.0 and p > 0.0) else min((last + 6.0) / 52.0, 1.0)
+            a = int(eff_last * 36000)
+            b = int(min((p + 6.0) / 52.0, 1.0) * 36000)
             geo = Geometry()
             if b > a:
-                geo.line(self.path[a:b + 1], self.palette(), float(np.clip(self.params.get('line_width', 1.15), .2, 2.)))
+                acc = np.array(self.palette(), dtype=float)
+                sec = np.array(self.secondary, dtype=float)
+                col = tuple(np.clip(acc * 0.75 + sec * 0.55, 0.0, 1.0))
+                geo.line(self.path[a:b + 1], col, float(np.clip(self.params.get('line_width', 1.15), .2, 2.)) * 1.9)
             self.geometry(geo, self.w, self.h)
             tex = self.aa_target.resolve()
             g.BindFramebuffer(0x8D40, target)
             g.Viewport(0, 0, ow, oh)
             brightness = self.intensity
-            self.intensity *= 1 - float(np.clip((p - 133) / 17, 0, 1))
+            self.intensity *= 1 - float(np.clip((p - 55) / 9, 0, 1))
             self.quad('view', tex, self.time, dt, self.w, self.h)
             self.intensity = brightness
-            if p < 112 and b > 0:
+            if p < 46 and b > 0:
                 pen = Geometry()
                 x, y = self.path[b]
-                pen.disk(x, y, .0045, (self.secondary[0] * brightness, self.secondary[1] * brightness, self.secondary[2] * brightness), 16)
+                pen.disk(x, y, .0075, (min(1.0, self.secondary[0] * 1.5 * brightness), min(1.0, self.secondary[1] * 1.5 * brightness), min(1.0, self.secondary[2] * 1.5 * brightness)), 18)
                 self.geometry(pen, ow, oh)
 
         elif self.effect == 'the_perfect_machine':

@@ -1,3 +1,10 @@
+## 2.0.0-beta.10 (Preview / Beta) — 2026-12-14
+
+- **DAEMON Satisfying Visual & Shader Calibration (`daemon_satisfying/`)**:
+  - Raised default `brightness` parameter from `0.65` to `0.90` in `settings.py` and `engine.py` for immediate visibility on translucent wallpaper backdrops.
+  - Tuned cycle pacing and instant opening arcs across `harmonograph` (64s cycle + seeded opening arc), `zen_geometry`, `fractal_bloom`, `particle_architect`, `silk_continuum`, `machine_gpu`, `rain`, and `scenes.py` so intricate geometry is visible immediately without slow dead-time ramp-up.
+  - Enhanced GLES3 shader lighting, rim shading, and specular contrast across `shaders.py` (`infinite_ripples` water normals/half-vector specular) and `world.py` (`ink_singularity`, `orbital_synchronization`).
+
 ## 2.0.0-beta.9 (Preview / Beta) — 2026-12-07
 
 - **Native Rust Screensaver Engine (`omarchy-screensaver`)**:

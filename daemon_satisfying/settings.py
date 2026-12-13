@@ -1,7 +1,7 @@
 """Validated parameter contract; invalid/nonfinite imports never reach shaders."""
 import json,math,os,tempfile
 from pathlib import Path
-COMMON={'brightness':(.03,1.,.65),'speed':(.1,3.,1.)}
+COMMON={'brightness':(.03,1.,.90),'speed':(.1,3.,1.)}
 SPEC={
 'harmonograph':{'frequency_ratio':(1.,7.,3.),'damping':(0.,.04,.006),'line_width':(.4,2.,1.15)},
 'infinite_ripples':{'frequency':(.2,2.,1.),'amplitude':(.1,2.,1.),'source_count':(1,4,3),'wave_speed':(.5,1.4,1.),'reflectivity':(.1,1.,.7)},

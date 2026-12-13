@@ -59,67 +59,69 @@ class Physical:
    self.rings=[ring(.15+i*.047,.141+i*.047,.013,(.31,.34,.38),96) for i in range(int(self.p.get('ring_count',10)))]
  def world(self,time):
   time*=float(self.p.get('rotation_speed',self.p.get('marble_speed',self.p.get('fold_speed',self.p.get('assembly_speed',1.)))))
-  cyc=int(time/190);t=time%190
+  cyc=int(time/90);t=time%90
   if cyc!=self.cycle:
    if self.cycle>=0:self.build(self.seed+1)
    self.cycle=cyc
   w=World();p=self.p
   if self.key=='silk_continuum':
-   phase=float(smooth((t-15)/100)*(1-smooth((t-155)/30)));coils=3-2*phase
-   u=np.linspace(0,TAU*.94,260);a=u*coils+time*.045
+   phase=float(smooth((t+10)/38)*(1-smooth((t-72)/16)));coils=3-2*phase
+   u=np.linspace(0,TAU*.94,260);a=u*coils+time*.24
    for k in range(int(p.get('ribbon_count',2))):
-    center=np.column_stack((.43*np.cos(a),.38*np.sin(a),.07*u*coils-.45+k*.17))
-    tangent=np.gradient(center,axis=0);side=np.column_stack((np.cos(a)*np.cos(u*(.3+.4*(1-float(p.get('stiffness',.6))))+time*.015),np.sin(a)*np.cos(u*(.3+.4*(1-float(p.get('stiffness',.6))))+time*.015),np.sin(u*(.3+.4*(1-float(p.get('stiffness',.6))))+time*.015)))
+    center=np.column_stack((.46*np.cos(a),.40*np.sin(a),.08*u*coils-.42+k*.18))
+    tangent=np.gradient(center,axis=0);side=np.column_stack((np.cos(a)*np.cos(u*(.3+.4*(1-float(p.get('stiffness',.6))))+time*.12),np.sin(a)*np.cos(u*(.3+.4*(1-float(p.get('stiffness',.6))))+time*.12),np.sin(u*(.3+.4*(1-float(p.get('stiffness',.6))))+time*.12)))
     side-=tangent*(np.sum(side*tangent,axis=1)/np.maximum(np.sum(tangent*tangent,axis=1),1e-9))[:,None];side/=np.maximum(np.linalg.norm(side,axis=1,keepdims=True),1e-9)
-    width=float(p.get('ribbon_width',.045));left=center-side*width;right=center+side*width
+    width=float(p.get('ribbon_width',.045))*1.35;left=center-side*width;right=center+side*width
     f=np.stack((left[:-1],right[:-1],left[1:],left[1:],right[:-1],right[1:]),axis=1).reshape(-1,3,3)
-    w.add((f,np.broadcast_to((.31,.34,.39),(len(f),3)).copy()))
+    w.add((f,np.broadcast_to((.45,.49,.55),(len(f),3)).copy()))
   elif self.key=='mechanical_eternity':
-   angle=time*.10;w.add(self.sun,rotation=rotation('z',angle))
+   angle=time*.36;w.add(self.sun,rotation=rotation('z',angle))
    for k in range(10):
     theta=k*TAU/10;pos=(.384*math.cos(theta),.384*math.sin(theta),0)
     a=theta+math.pi-(math.pi-72*(theta-angle))/24
-    w.add(self.planet,pos,rotation('z',a));w.add(cylinder(.013,.10,(.24,.27,.31)),pos)
+    w.add(self.planet,pos,rotation('z',a));w.add(cylinder(.013,.10,(.34,.38,.43)),pos)
    # Stationary skeletal frame and a restrained balance mechanism outside the sun.
-   w.add(ring(.505,.493,.025,(.14,.16,.19),120),pos=(0,0,-.05))
-   w.add(ring(.10,.094,.015,(.32,.35,.40),48),pos=(0,-.66,0),rotation=rotation('y',math.sin(angle*3)*.5))
+   w.add(ring(.505,.493,.025,(.26,.30,.35),120),pos=(0,0,-.05))
+   w.add(ring(.10,.094,.015,(.46,.50,.56),48),pos=(0,-.66,0),rotation=rotation('y',math.sin(angle*2.2)*.65))
   elif self.key=='infinite_marble_machine':
    for mesh in self.rails:w.add(mesh)
    # Arc-length integration with height-dependent speed, closed route and continuous velocity.
-   travel=(time*.16)%self.travel[-1];i=min(len(self.path)-2,int(np.searchsorted(self.travel,travel)-1));u=(travel-self.travel[i])/max(self.travel[i+1]-self.travel[i],1e-9)
+   travel=(time*.42)%self.travel[-1];i=min(len(self.path)-2,int(np.searchsorted(self.travel,travel)-1));u=(travel-self.travel[i])/max(self.travel[i+1]-self.travel[i],1e-9)
    pos=self.path[i]*(1-u)+self.path[i+1]*u;pos[1]+=.025;w.add(self.ball,pos)
    for idx in [80,300,550,800]:
-    at=self.path[idx];w.add(cylinder(.012,.30,(.13,.15,.18)),(at[0],at[1]-.16,at[2]),rotation('x',math.pi/2))
-    proximity=math.exp(-np.linalg.norm(pos-at)**2/.018);w.add(ring(.075,.069,.012,(.22,.25,.29),48),at,rotation('x',math.pi/2+proximity*.7))
+    at=self.path[idx];w.add(cylinder(.014,.30,(.25,.28,.33)),(at[0],at[1]-.16,at[2]),rotation('x',math.pi/2))
+    proximity=math.exp(-np.linalg.norm(pos-at)**2/.025);w.add(ring(.082,.074,.014,(.38,.42,.48),48),at,rotation('x',math.pi/2+proximity*.85))
   elif self.key=='domino_architect':
    for i,(pos,d,yaw) in enumerate(zip(self.positions,self.dist,self.yaw)):
-    assembled=float(smooth((t-i*.30)/6))
-    fall=float(smooth((t-(76+d*7))/float(p.get('fall_speed',.5))))*math.pi/2
+    assembled=float(smooth((t+2.5-i*.03)/1.2))
+    fall=float(smooth((t-(2.2+d*4.5))/float(p.get('fall_speed',.5))))*math.pi/2
     rot=rotation('y',yaw)@rotation('x',fall)
     center=pos+rot@np.array([0,.0425,0])+np.array([0,.45*(1-assembled),0])
     w.add(self.domino,center,rot)
   elif self.key=='wave_field':
-   envelope=float(smooth(t/30)*(1-smooth((t-125)/35)));q=self.pins
-   amp=float(p.get('wave_amplitude',.13));height=.15+amp*envelope*(np.sin(q[:,0]*8/float(p.get('wavelength',1.))-time*.40)+.45*np.sin(q[:,2]*11/float(p.get('wavelength',1.))-time*.31))
-   f,c=self.pin;f=np.broadcast_to(f,(len(q),*f.shape)).copy();f[:,:,:,0]*=.011;f[:,:,:,2]*=.011;f[:,:,:,1]*=height[:,None,None]
+   envelope=float(smooth((t+12.)/18.)*(1-smooth((t-75)/14)));q=self.pins
+   amp=float(p.get('wave_amplitude',.13))*1.25;height=.18+amp*envelope*(np.sin(q[:,0]*8/float(p.get('wavelength',1.))-time*1.35)+.50*np.sin(q[:,2]*11/float(p.get('wavelength',1.))-time*1.05))
+   f,c=self.pin;f=np.broadcast_to(f,(len(q),*f.shape)).copy();f[:,:,:,0]*=.013;f[:,:,:,2]*=.013;f[:,:,:,1]*=height[:,None,None]
    f+=q[:,None,None,:];f[:,:,:,1]+=height[:,None,None]/2-.20
-   w.faces.append(f.reshape(-1,3,3));w.colors.append(np.broadcast_to((.29,.32,.36),(len(q)*len(c),3)).copy())
+   w.faces.append(f.reshape(-1,3,3));w.colors.append(np.broadcast_to((.42,.46,.52),(len(q)*len(c),3)).copy())
   elif self.key=='orbital_synchronization':
-   period=140.;a=TAU*(time%period)/period
+   period=42.;a=TAU*(time%period)/period
    for i,mesh in enumerate(self.rings):
     # Integer rates return all rings to the same plane at the exact period.
     rot=rotation('y',a*(i+1))@rotation('x',a*(i+2));w.add(mesh,rotation=rot)
   elif self.key=='infinite_origami':
-   panels=int(p.get('fold_count',10));u=float(smooth((t-12)/70)*(1-smooth((t-125)/50)))
-   angle=u*math.radians(72);length=1.3/panels;vertices=[np.array([0.,0.,0.])]
+   panels=int(p.get('fold_count',10));u=0.18+0.82*(0.5-0.5*math.cos(time*0.48))
+   angle=u*math.radians(74);length=1.42/panels;vertices=[np.array([0.,0.,0.])]
    for i in range(panels):vertices.append(vertices[-1]+np.array([length*math.cos(angle),length*math.sin(angle)*(1 if i%2 else -1),0]))
    vertices=np.array(vertices);vertices-=vertices.mean(axis=0)
+   tilt=rotation('x',0.38+0.18*math.sin(time*0.25))@rotation('y',time*0.22)
    for i in range(panels):
-    a,b=vertices[i],vertices[i+1];corner=np.array([a+[0,0,-.42],b+[0,0,-.42],a+[0,0,.42],b+[0,0,.42]])
-    f=np.array([corner[[0,1,2]],corner[[2,1,3]]]);w.add((f,np.broadcast_to((.24,.27,.31),(2,3)).copy()))
+    a,b=vertices[i],vertices[i+1];corner=np.array([a+[0,0,-.46],b+[0,0,-.46],a+[0,0,.46],b+[0,0,.46]])@tilt.T
+    col=(.44,.48,.54) if i%2==0 else (.32,.36,.42)
+    f=np.array([corner[[0,1,2]],corner[[2,1,3]]]);w.add((f,np.broadcast_to(col,(2,3)).copy()))
   elif self.key=='monolithic_construction':
    for i,(target,start) in enumerate(zip(self.target,self.initial)):
-    u=float(smooth((t-5-i*.58)/18));lift=np.array([0,.45*math.sin(u*math.pi),0]);pos=start*(1-u)+target*u+lift
+    u=float(smooth((t+5.5-i*.14)/4.0));lift=np.array([0,.45*math.sin(u*math.pi),0]);pos=start*(1-u)+target*u+lift
     w.add(self.block,pos)
-  if self.key=='mechanical_eternity':w.colors=[c*(.5+.5*float(p.get('finish',.7))) for c in w.colors]
+  if self.key=='mechanical_eternity':w.colors=[c*(.65+.35*float(p.get('finish',.7))) for c in w.colors]
   return w

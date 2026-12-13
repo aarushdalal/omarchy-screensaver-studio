@@ -16,8 +16,8 @@ vec3 camera(vec3 p){
 }
 void main(){
  int i=int(part+.5);vec4 a=texelFetch(parts,ivec2(0,i),0);vec4 b=texelFetch(parts,ivec2(1,i),0);vec4 d=texelFetch(parts,ivec2(2,i),0);
- float t=mod(time,190.);float u=smoothstep(a.w,a.w+8.,t)*(1.-smoothstep(166.-a.w*.18,176.-a.w*.18,t));
- float run=clamp(t-72.,0.,70.);float angle=run*.17*(b.w>.5?-1.:1.)+(b.w>.5?3.14159265/32.:0.);
+ float t=mod(time,95.);float u=smoothstep(a.w*.18,a.w*.18+2.2,t)*(1.-smoothstep(82.-a.w*.05,90.-a.w*.05,t));
+ float run=max(0.,t-5.5);float angle=run*.45*(b.w>.5?-1.:1.)+(b.w>.5?3.14159265/32.:0.);
  vec3 p=pos;vec3 nn=normal;
  if(d.x>.5){mat2 rot=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));p.xy=rot*p.xy;nn.xy=rot*nn.xy;}
  p=camera(p+a.xyz+b.xyz*(1.-u));n=camera(nn);c=rgb;
@@ -29,10 +29,12 @@ FRAG='''#version 300 es
 precision highp float;
 in vec3 n;in vec3 c;out vec4 color;uniform float intensity;uniform float time;uniform vec3 accent;uniform float finish;
 void main(){vec3 nn=normalize(n);float light=max(0.,dot(nn,normalize(vec3(-.35,.65,1.))));
- float spec=pow(max(0.,dot(nn,normalize(vec3(-.15,.30,.942)))),mix(10.,64.,finish));
- vec3 matCol=mix(c,c*accent*2.4+accent*0.18,0.68);vec3 specCol=mix(vec3(1.),accent*1.6,0.60);
- vec3 col=matCol*(0.28+0.72*light)+specCol*(spec*0.55);
- color=vec4(clamp(col*intensity*smoothstep(0.,3.,mod(time,190.))*(1.-smoothstep(184.,190.,mod(time,190.))),0.,.88),1.);}
+ float fill=max(0.,dot(nn,normalize(vec3(.6,-.25,.75))))*.40;
+ float spec=pow(max(0.,dot(nn,normalize(vec3(-.15,.30,.942)))),mix(10.,48.,finish));
+ float rim=pow(1.-abs(nn.z),2.2)*.42;
+ vec3 matCol=mix(c*1.45,c*accent*2.4+accent*0.14,0.68);vec3 specCol=mix(vec3(1.),accent*1.6,0.55);
+ vec3 col=matCol*(0.26+0.72*light+fill*0.35)+specCol*(spec*0.50)+accent*(rim*0.75);
+ color=vec4(clamp(col*intensity*smoothstep(0.,1.2,mod(time,95.))*(1.-smoothstep(91.,95.,mod(time,95.))),0.,.92),1.);}
 '''
 class MachineGPU:
  def __init__(self,gl,w,h,seed=1):

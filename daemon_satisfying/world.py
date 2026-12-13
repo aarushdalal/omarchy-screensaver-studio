@@ -11,9 +11,12 @@ void main(){vec3 p=camera(pos);n=camera(normal);c=rgb;p.xy*=3.5/(3.5-p.z);gl_Pos
 '''
 FRAG='''#version 300 es
 precision highp float;in vec3 n;in vec3 c;out vec4 color;uniform float intensity;uniform vec3 accent;uniform vec3 secondary;
-void main(){vec3 nn=normalize(n);float l=max(0.,dot(nn,normalize(vec3(-.4,.7,1.))));float s=pow(max(0.,dot(nn,normalize(vec3(-.1,.3,1.)))),25.);
-vec3 matCol=mix(c,c*accent*2.4+accent*0.15,0.72);vec3 specCol=mix(vec3(1.),secondary*1.6,0.65);
-vec3 lit=matCol*(0.28+0.72*l)+specCol*(s*0.50);color=vec4(clamp(lit*intensity,0.,0.88),1);}
+void main(){vec3 nn=normalize(n);float l=max(0.,dot(nn,normalize(vec3(-.4,.7,1.))));
+float l2=max(0.,dot(nn,normalize(vec3(.6,-.2,.7))))*.4;
+float s=pow(max(0.,dot(nn,normalize(vec3(-.1,.3,1.)))),22.);
+float rim=pow(1.-abs(nn.z),2.2)*.45;
+vec3 matCol=mix(c*1.45,c*accent*2.4+accent*0.14,0.68);vec3 specCol=mix(vec3(1.),secondary*1.6,0.55);
+vec3 lit=matCol*(0.26+0.72*l+l2*0.35)+specCol*(s*0.48)+secondary*(rim*0.75);color=vec4(clamp(lit*intensity,0.,0.92),1);}
 '''
 class World:
  def __init__(self):self.faces=[];self.colors=[]

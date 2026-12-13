@@ -134,34 +134,34 @@ class InkFilaments:
   if int(time/120)!=self.last_cycle:
    self.valid=0;self.last_cycle=int(time/120)
   q=self.points;radius=np.linalg.norm(q,axis=-1,keepdims=True)
-  v=np.stack((-q[:,:,1],q[:,:,0]),axis=-1)*(.025+vortex*.055)/(radius+.18)
-  v+=np.stack((np.sin(q[:,:,1]*9+time*.13),np.cos(q[:,:,0]*8-time*.11)),axis=-1)*.021
-  v-=q*converge*.22;self.points+=v*dt
+  v=np.stack((-q[:,:,1],q[:,:,0]),axis=-1)*(.14+vortex*.18)/(radius+.18)
+  v+=np.stack((np.sin(q[:,:,1]*7+time*.35),np.cos(q[:,:,0]*6-time*.28)),axis=-1)*.065
+  v-=q*converge*.26;self.points+=v*dt
   self.emit+=dt
-  if self.emit>=.15:
-   self.emit%=.15;self.points[:,1:]=self.points[:,:-1];self.points[:,0]=self.sources(time,converge)
+  if self.emit>=.08:
+   self.emit%=.08;self.points[:,1:]=self.points[:,:-1];self.points[:,0]=self.sources(time,converge)
    self.valid=min(self.length,self.valid+1)
  def geometry(self,time,intensity=.65):
-  g=Geometry();phase=time%120/120;fade=float(smooth(time/3)*(1-smooth((phase-.79)/.19)))
+  g=Geometry();phase=time%120/120;fade=float(smooth(time/1.0)*(1-smooth((phase-.79)/.19)))
   if self.valid<2:return g
   accent=np.array(self.palette.get('accent',(.59,.45,.48)))
   secondary=np.array(self.palette.get('secondary',(.79,.61,.61)))
   for i,points in enumerate(self.points[:,:self.valid]):
    # Restrained individual filaments; density buffer underneath supplies the soft body.
-   c=(accent if i%2==0 else secondary)*(.85+.35*math.sin(i*2.1)**2)*intensity*fade
-   g.line(points*2,c,.85)
+   c=(accent if i%2==0 else secondary)*(1.15+.35*math.sin(i*2.1)**2)*intensity*fade
+   g.line(points*2,c,1.6)
   return g
 
 class Choreography(InkFilaments):
  def sources(self,time,converge=0):
   group=np.arange(self.n)//5;side=np.where(group%2,-1.,1.)
-  radius=.22+.015*(group//2)+np.tile(np.linspace(-.004,.004,5),self.n//5)
-  return np.column_stack((side*radius,np.full(self.n,-.19+.025*math.sin(time*.05))))
+  radius=.22+.02*(group//2)+np.tile(np.linspace(-.004,.004,5),self.n//5)
+  return np.column_stack((side*radius,np.full(self.n,-.20+.04*math.sin(time*.25))))
  def update(self,time,dt,vortex=.6):
   phase=time%120/120;align=float(smooth((phase-.16)/.48));q=self.points
-  v=np.stack((-q[:,:,1]*np.sign(q[:,:,0]),np.abs(q[:,:,0])),axis=-1)*(.12+vortex*.05)
-  v+=np.stack((np.sin(q[:,:,1]*9+time*.13+self.seed),np.cos(q[:,:,0]*8-time*.11)),axis=-1)*.021*(1-align)
-  v-=q*.08;self.points+=v*dt;self.emit+=dt
+  v=np.stack((-q[:,:,1]*np.sign(q[:,:,0]),np.abs(q[:,:,0])),axis=-1)*(.22+vortex*.12)
+  v+=np.stack((np.sin(q[:,:,1]*7+time*.35+self.seed),np.cos(q[:,:,0]*6-time*.28)),axis=-1)*.055*(1-align)
+  v-=q*.12;self.points+=v*dt;self.emit+=dt
   if int(time/120)!=self.last_cycle:self.valid=0;self.last_cycle=int(time/120)
-  if self.emit>=.15:
-   self.emit%=.15;self.points[:,1:]=self.points[:,:-1];self.points[:,0]=self.sources(time);self.valid=min(self.length,self.valid+1)
+  if self.emit>=.08:
+   self.emit%=.08;self.points[:,1:]=self.points[:,:-1];self.points[:,0]=self.sources(time);self.valid=min(self.length,self.valid+1)
